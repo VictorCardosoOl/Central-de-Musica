@@ -116,24 +116,49 @@ def _start_background_daemons(core: StudioCoreController, stop_evt: threading.Ev
             except Exception as exc:
                 log_event("WARNING", f"Erro ao ler área de transferência: {exc}")
 
+    def _compute_dir_mtime_signature(root_dir: Path) -> tuple[int, int]:
+        max_ns = 0
+        dir_count = 0
+        stack = [root_dir]
+        while stack:
+            cur = stack.pop()
+            try:
+                st = cur.stat()
+                dir_count += 1
+                if st.st_mtime_ns > max_ns:
+                    max_ns = st.st_mtime_ns
+                with os.scandir(cur) as it:
+                    for entry in it:
+                        if entry.is_dir(follow_symlinks=False):
+                            stack.append(Path(entry.path))
+            except OSError as exc:
+                log_event("DEBUG", f"Watcher ignorou diretório inacessível ({cur}): {exc}")
+        return dir_count, max_ns
+
     def _external_organizer_watcher_loop() -> None:
         supported = {".mp3", ".flac", ".m4a", ".opus"}
+        last_dir_sig: tuple[Path, tuple[int, int]] | None = None
         while not stop_evt.is_set():
-            time.sleep(5.5)
+            time.sleep(12.0)
             if not core.settings.get("auto_watch_external_files") or core.is_processing:
                 continue
             try:
                 lib_dir = Path(core.settings["download_folder"]).resolve()
                 if not lib_dir.is_dir():
                     continue
+                cur_sig = (lib_dir, _compute_dir_mtime_signature(lib_dir))
+                if cur_sig == last_dir_sig:
+                    continue
+                last_dir_sig = cur_sig
+
                 # Remove pasta _Para_Organizar caso exista vazia (não cria pasta visível automaticamente)
                 legacy_inbox = lib_dir / INBOX_FOLDER_NAME
                 if legacy_inbox.is_dir():
                     try:
                         if not any(legacy_inbox.iterdir()):
                             legacy_inbox.rmdir()
-                    except Exception:
-                        pass
+                    except OSError as exc:
+                        log_event("DEBUG", f"Não foi possível remover pasta {INBOX_FOLDER_NAME}: {exc}")
 
                 # Limpa automaticamente registros órfãos do SQLite caso o usuário tenha apagado músicas pelo Explorer
                 core.history_db.prune_missing_entries(library_root=lib_dir)

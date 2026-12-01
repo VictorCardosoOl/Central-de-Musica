@@ -14,6 +14,7 @@ from typing import Any
 from audio_processor import crop_cover_with_anchor, organize_and_retag_local_folder
 from central_musica.runtime_utils import get_ffmpeg_path
 from central_musica.window_chrome import apply_windows_titlebar_and_icon
+from diagnostics import log_event
 from library_organizer import (
     INBOX_FOLDER_NAME,
     apply_staging_proposal,
@@ -47,8 +48,8 @@ class StudioDesktopAPI:
         if isinstance(partial, dict) and "theme_palette" in partial and self._window is not None:
             try:
                 apply_windows_titlebar_and_icon(theme_key=str(partial["theme_palette"]))
-            except Exception:
-                pass
+            except Exception as exc:
+                log_event("DEBUG", f"Falha ao atualizar barra DWM ao trocar tema: {exc}")
         return res
 
     def update_editor_meta(self, partial: dict[str, Any]) -> dict[str, Any]:

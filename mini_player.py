@@ -1,11 +1,7 @@
 """
-Motor de Áudio Nativo (Windows MCI) + Sincronizador de Letras .LRC em Tempo Real (Karaokê):
-- Reproduz arquivos `.mp3`, `.m4a`, `.mp4` e `.wav` diretamente via `winmm.dll` (`mciSendStringW`),
-  sem abrir janelas externas e sem exigir bibliotecas pesadas de terceiros.
-- Para formatos `.flac` e `.opus`, gera de forma transparente e silenciosa (`CREATE_NO_WINDOW`)
-  um cache temporário `.wav` via FFmpeg em `~/.central_de_musica/player_cache` para reprodução imediata.
-- Lê arquivos `.lrc` laterais ou letras embutidas (`SYLT` / `USLT` / `©lyr` / `LYRICS`) e retorna o verso
-  exato cantado no milissegundo atual da reprodução.
+Parser e Carregador de Letras .LRC / Embarcadas (Karaokê):
+- Lê arquivos `.lrc` laterais ou letras embutidas (`SYLT` / `USLT` / `©lyr` / `LYRICS`)
+  e fornece as linhas cronológicas para o player WebAudio da interface.
 """
 
 from __future__ import annotations

@@ -71,9 +71,13 @@ class LocalStudioMediaServer:
             def log_message(self, format: str, *args: Any) -> None:
                 return  # Silencioso
 
-            def _send_security_headers(self, is_html: bool = False) -> None:
+            def _send_security_headers(
+                self,
+                is_html: bool = False,
+                cache_control: str = "no-store",
+            ) -> None:
                 self.send_header("Access-Control-Allow-Origin", f"http://127.0.0.1:{outer.port}")
-                self.send_header("Cache-Control", "no-store")
+                self.send_header("Cache-Control", cache_control)
                 self.send_header("X-Content-Type-Options", "nosniff")
                 self.send_header("X-Frame-Options", "DENY")
                 self.send_header("Referrer-Policy", "no-referrer")
@@ -130,9 +134,15 @@ class LocalStudioMediaServer:
                 elif suf == ".ico":
                     mime = "image/x-icon"
 
+                cache_hdr = "no-store"
+                if suf in (".svg", ".png", ".ico"):
+                    cache_hdr = "public, max-age=3600"
+                elif suf in (".css", ".js"):
+                    cache_hdr = "no-cache"
+
                 data = candidate.read_bytes()
                 self.send_response(HTTPStatus.OK)
-                self._send_security_headers(is_html=(candidate.suffix == ".html"))
+                self._send_security_headers(is_html=(suf == ".html"), cache_control=cache_hdr)
                 self.send_header("Content-Type", mime or "application/octet-stream")
                 self.send_header("Content-Length", str(len(data)))
                 self.end_headers()
@@ -227,5 +237,6 @@ class LocalStudioMediaServer:
         if self._httpd:
             try:
                 self._httpd.shutdown()
-            except Exception:
-                pass
+                self._httpd.server_close()
+            except OSError:
+                return

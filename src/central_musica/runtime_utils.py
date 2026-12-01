@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import logging
 import os
 from pathlib import Path
 import shutil
@@ -12,6 +13,8 @@ try:
     import imageio_ffmpeg
 except ImportError:
     imageio_ffmpeg = None
+
+_LOGGER = logging.getLogger("central_studio.runtime")
 
 
 class QueueCancelledError(Exception):
@@ -41,8 +44,8 @@ def get_ffmpeg_path() -> str | None:
             exe = imageio_ffmpeg.get_ffmpeg_exe()
             if exe and os.path.exists(exe):
                 return exe
-        except Exception:
-            pass
+        except Exception as exc:
+            _LOGGER.debug("Falha ao localizar ffmpeg via imageio_ffmpeg: %s", exc)
 
     sys_ff = shutil.which("ffmpeg")
     if sys_ff and os.path.exists(sys_ff):

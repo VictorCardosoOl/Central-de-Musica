@@ -97,6 +97,8 @@ class StudioBackendAndPackagingTestSuite(unittest.TestCase):
         self.assertIn(str(root / "src"), cmd)
 
         ui_dir = root / "ui"
+        self.assertTrue((ui_dir / "modules" / "manager-view.js").is_file())
+        self.assertNotIn("@import url('https://fonts.googleapis.com", (ui_dir / "styles.css").read_text(encoding="utf-8"))
         for js_path in list(ui_dir.glob("*.js")) + list((ui_dir / "modules").glob("*.js")):
             txt = js_path.read_text(encoding="utf-8")
             self.assertIsNone(
