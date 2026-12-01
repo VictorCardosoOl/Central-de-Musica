@@ -47,3 +47,6 @@ desktop.ini
 *._dsp_tmp*
 *.part
 *.ytdl
+
+# Pasta local de referência de prototipagem UI
+central-de-musica-1-de-dez-*/

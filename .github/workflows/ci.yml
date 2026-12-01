@@ -39,6 +39,7 @@ jobs:
           node --check ui/modules/constants.js
           node --check ui/modules/audio-engine.js
           node --check ui/modules/modals.js
+          node --check ui/modules/manager-view.js
           node --check ui/app.js
 
       - name: Run full unit test suite
