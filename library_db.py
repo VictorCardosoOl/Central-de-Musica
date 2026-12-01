@@ -17,9 +17,11 @@ from __future__ import annotations
 
 import contextlib
 import csv
+import hashlib
 import html
 import json
 import os
+import re
 import sqlite3
 import xml.etree.ElementTree as ET
 from dataclasses import asdict, dataclass
@@ -40,6 +42,19 @@ class HistoryEntry:
     file_path: str
     media_format: str
     downloaded_at: str
+    sha256: str = ""
+    file_size: int = 0
+    origin: str = ""
+    genre: str = ""
+    source_origin: str = "app"
+    needs_review: int = 0
+    duration_sec: int = 0
+    bitrate_kbps: int = 0
+    year: str = ""
+    has_cover: int = 0
+    cover_quality: str = ""
+    has_lyrics: int = 0
+    distinct_version_note: str = ""
 
 
 @dataclass
@@ -61,8 +76,11 @@ class MediaHistoryDB:
         self._init_schema()
 
     def _connect(self):
-        conn = sqlite3.connect(str(self.db_path))
+        conn = sqlite3.connect(str(self.db_path), timeout=15.0)
         conn.row_factory = sqlite3.Row
+        conn.execute("PRAGMA busy_timeout = 15000")
+        conn.execute("PRAGMA journal_mode=WAL")
+        conn.execute("PRAGMA synchronous=NORMAL")
         return contextlib.closing(conn)
 
     def _init_schema(self) -> None:
@@ -77,12 +95,57 @@ class MediaHistoryDB:
                     isrc TEXT DEFAULT '',
                     file_path TEXT NOT NULL,
                     media_format TEXT NOT NULL,
-                    downloaded_at TEXT NOT NULL
+                    downloaded_at TEXT NOT NULL,
+                    sha256 TEXT DEFAULT '',
+                    file_size INTEGER DEFAULT 0
                 )
                 """
             )
+            # Migração suave caso o banco já exista de versões anteriores sem sha256 / file_size
+            existing_cols = {
+                r["name"] for r in conn.execute("PRAGMA table_info(download_history)").fetchall()
+            }
+            if "sha256" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN sha256 TEXT DEFAULT ''")
+            if "file_size" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN file_size INTEGER DEFAULT 0")
+            if "origin" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN origin TEXT DEFAULT ''")
+            if "genre" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN genre TEXT DEFAULT ''")
+            if "source_origin" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN source_origin TEXT DEFAULT 'app'")
+            if "needs_review" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN needs_review INTEGER DEFAULT 0")
+            if "duration_sec" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN duration_sec INTEGER DEFAULT 0")
+            if "bitrate_kbps" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN bitrate_kbps INTEGER DEFAULT 0")
+            if "year" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN year TEXT DEFAULT ''")
+            if "has_cover" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN has_cover INTEGER DEFAULT 0")
+            if "cover_quality" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN cover_quality TEXT DEFAULT ''")
+            if "has_lyrics" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN has_lyrics INTEGER DEFAULT 0")
+            if "distinct_version_note" not in existing_cols:
+                conn.execute("ALTER TABLE download_history ADD COLUMN distinct_version_note TEXT DEFAULT ''")
+
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_history_isrc ON download_history(isrc)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_history_file_path ON download_history(file_path)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_history_needs_review ON download_history(needs_review)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_history_sha256 ON download_history(sha256)"
+            )
+            conn.execute(
+                "CREATE INDEX IF NOT EXISTS idx_history_downloaded_at ON download_history(downloaded_at DESC)"
             )
             conn.execute(
                 """
@@ -95,9 +158,27 @@ class MediaHistoryDB:
                 )
                 """
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS persistent_queue (
+                    item_id TEXT PRIMARY KEY,
+                    title TEXT NOT NULL,
+                    uploader TEXT NOT NULL,
+                    url TEXT NOT NULL,
+                    duration_seconds INTEGER DEFAULT 0,
+                    category TEXT DEFAULT 'Vídeo',
+                    album_name TEXT DEFAULT 'Singles',
+                    release_year TEXT DEFAULT '',
+                    thumbnail_url TEXT DEFAULT '',
+                    selected INTEGER DEFAULT 1,
+                    status TEXT DEFAULT 'pending',
+                    updated_at TEXT NOT NULL
+                )
+                """
+            )
             conn.commit()
 
-    def is_already_downloaded(self, video_id: str, isrc: str = "", verify_file_exists: bool = False) -> bool:
+    def is_already_downloaded(self, video_id: str, isrc: str = "", verify_file_exists: bool = True) -> bool:
         if not video_id and not isrc:
             return False
 
@@ -105,12 +186,12 @@ class MediaHistoryDB:
             row = None
             if video_id:
                 row = conn.execute(
-                    "SELECT file_path FROM download_history WHERE video_id = ?",
+                    "SELECT video_id, file_path FROM download_history WHERE video_id = ?",
                     (video_id,),
                 ).fetchone()
             if not row and isrc:
                 row = conn.execute(
-                    "SELECT file_path FROM download_history WHERE isrc = ? AND isrc != ''",
+                    "SELECT video_id, file_path FROM download_history WHERE isrc = ? AND isrc != ''",
                     (isrc,),
                 ).fetchone()
 
@@ -118,8 +199,206 @@ class MediaHistoryDB:
                 return False
 
             if verify_file_exists:
-                return Path(row["file_path"]).exists()
+                fp = Path(row["file_path"])
+                if not fp.is_file():
+                    conn.execute("DELETE FROM download_history WHERE video_id = ?", (row["video_id"],))
+                    conn.commit()
+                    return False
             return True
+
+    def get_existing_video_ids(self, video_ids: list[str]) -> set[str]:
+        """Retorna em uma única query SQLite quais video_ids da fila já existem no histórico."""
+        clean_ids = [str(v).strip() for v in video_ids if v]
+        if not clean_ids:
+            return set()
+        found: set[str] = set()
+        with self._connect() as conn:
+            # Fatiamento seguro para respeitar limite de parâmetros do SQLite (999)
+            for idx in range(0, len(clean_ids), 400):
+                chunk = clean_ids[idx : idx + 400]
+                placeholders = ",".join("?" for _ in chunk)
+                rows = conn.execute(
+                    f"SELECT video_id FROM download_history WHERE video_id IN ({placeholders})",
+                    chunk,
+                ).fetchall()
+                for r in rows:
+                    found.add(str(r["video_id"]))
+        return found
+
+    def count_fast(self) -> int:
+        """Retorna a contagem total do catálogo sem varrer arquivos no disco."""
+        with self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM download_history").fetchone()
+            return int(row["cnt"]) if row else 0
+
+    def get_snapshot_counts(self) -> tuple[int, int]:
+        """Retorna (total, needs_review) em uma única conexão e consulta SQL."""
+        with self._connect() as conn:
+            row = conn.execute(
+                """
+                SELECT
+                    COUNT(*) AS total_cnt,
+                    COALESCE(SUM(CASE WHEN needs_review = 1 THEN 1 ELSE 0 END), 0) AS review_cnt
+                FROM download_history
+                """
+            ).fetchone()
+            if not row:
+                return 0, 0
+            return int(row["total_cnt"]), int(row["review_cnt"])
+
+    @staticmethod
+    def _row_to_entry(r: sqlite3.Row) -> HistoryEntry:
+        keys = set(r.keys())
+        return HistoryEntry(
+            video_id=r["video_id"],
+            title=r["title"],
+            artist=r["artist"],
+            album=r["album"],
+            isrc=r["isrc"],
+            file_path=r["file_path"],
+            media_format=r["media_format"],
+            downloaded_at=r["downloaded_at"],
+            sha256=r["sha256"] if "sha256" in keys else "",
+            file_size=int(r["file_size"]) if "file_size" in keys and r["file_size"] else 0,
+            origin=r["origin"] if "origin" in keys else "",
+            genre=r["genre"] if "genre" in keys else "",
+            source_origin=r["source_origin"] if "source_origin" in keys and r["source_origin"] else "app",
+            needs_review=int(r["needs_review"]) if "needs_review" in keys and r["needs_review"] else 0,
+            duration_sec=int(r["duration_sec"]) if "duration_sec" in keys and r["duration_sec"] else 0,
+            bitrate_kbps=int(r["bitrate_kbps"]) if "bitrate_kbps" in keys and r["bitrate_kbps"] else 0,
+            year=r["year"] if "year" in keys and r["year"] else "",
+            has_cover=int(r["has_cover"]) if "has_cover" in keys and r["has_cover"] else 0,
+            cover_quality=r["cover_quality"] if "cover_quality" in keys and r["cover_quality"] else "",
+            has_lyrics=int(r["has_lyrics"]) if "has_lyrics" in keys and r["has_lyrics"] else 0,
+            distinct_version_note=r["distinct_version_note"] if "distinct_version_note" in keys and r["distinct_version_note"] else "",
+        )
+
+    def get_by_file_path(self, file_path: str | Path) -> HistoryEntry | None:
+        resolved = str(Path(file_path).resolve())
+        with self._connect() as conn:
+            r = conn.execute(
+                "SELECT * FROM download_history WHERE file_path = ?",
+                (resolved,),
+            ).fetchone()
+        if not r:
+            return None
+        return self._row_to_entry(r)
+
+    def prune_missing_entries(self, library_root: str | Path | None = None) -> int:
+        """
+        Remove registros órfãos do SQLite cujo arquivo físico foi apagado do disco.
+        Nota de segurança: se `library_root` for informado e a pasta raiz inteira não existir
+        (ex: HD externo desconectado), não apaga o histórico até que a pasta exista.
+        """
+        if library_root is not None:
+            root_p = Path(library_root)
+            if not root_p.exists():
+                return 0
+
+        removed = 0
+        with self._connect() as conn:
+            rows = conn.execute("SELECT video_id, file_path FROM download_history").fetchall()
+            orphan_ids = [
+                r["video_id"]
+                for r in rows
+                if not r["file_path"] or not Path(r["file_path"]).is_file()
+            ]
+            if orphan_ids:
+                conn.executemany(
+                    "DELETE FROM download_history WHERE video_id = ?",
+                    [(vid,) for vid in orphan_ids],
+                )
+                conn.commit()
+                removed = len(orphan_ids)
+        return removed
+
+    def sync_filesystem_with_db(self, library_root: str | Path) -> dict[str, int]:
+        """
+        Sincroniza bidirecionalmente a pasta da biblioteca com o banco SQLite:
+        1. Remove registros órfãos de arquivos que foram apagados ou movidos externamente.
+        2. Descobre e cataloga arquivos de áudio/vídeo presentes no disco que ainda não constavam no banco.
+        """
+        root = Path(library_root).resolve()
+        if not root.is_dir():
+            return {"pruned": 0, "added": 0}
+
+        pruned = self.prune_missing_entries(library_root=root)
+
+        supported = {".mp3", ".flac", ".m4a", ".opus", ".mp4"}
+        with self._connect() as conn:
+            known_paths = {
+                str(Path(r["file_path"]).resolve())
+                for r in conn.execute("SELECT file_path FROM download_history").fetchall()
+                if r["file_path"]
+            }
+
+        added = 0
+        for p in root.rglob("*"):
+            if not p.is_file() or p.suffix.lower() not in supported:
+                continue
+            if "._dsp_tmp" in p.name or ".part" in p.name or "_Para_Organizar" in p.parts:
+                continue
+            resolved_str = str(p.resolve())
+            if resolved_str in known_paths:
+                continue
+
+            # Extrai metadados reais do arquivo para indexar no catálogo
+            title = re.sub(r"^\d{1,3}\s*[-._]\s*", "", p.stem).strip() or p.stem
+            artist = p.parent.parent.name if p.parent != root and p.parent.parent != root else "Artista Desconhecido"
+            album = re.sub(r"^\(\d{4}\)\s*", "", p.parent.name).strip() if p.parent != root else "Singles"
+            isrc = ""
+            origin = ""
+            genre = ""
+            duration_sec = 0
+            bitrate_kbps = 0
+            year = ""
+            has_cover = 0
+            cover_quality = "missing"
+            has_lyrics = 0
+            try:
+                from library_organizer import detect_origin, extract_existing_file_metadata
+
+                tags = extract_existing_file_metadata(p)
+                title = tags.title or title
+                artist = tags.artist or tags.album_artist or artist
+                album = tags.album or album
+                isrc = tags.isrc or ""
+                genre = tags.genre or ""
+                origin = tags.origin or detect_origin(artist, title, album, genre, isrc)
+                duration_sec = int(tags.duration_sec or 0)
+                bitrate_kbps = int(tags.bitrate_kbps or 0)
+                year = (tags.year or tags.orig_year or "")[:4]
+                has_cover = 1 if tags.has_cover else 0
+                cover_quality = tags.cover_quality or ("ok" if tags.has_cover else "missing")
+                has_lyrics = 1 if tags.has_lyrics else 0
+            except Exception:
+                pass
+
+            vid_key = f"disk_{hashlib.sha1(resolved_str.encode('utf-8')).hexdigest()[:12]}"
+            self.record_download(
+                video_id=vid_key,
+                title=title,
+                artist=artist,
+                album=album,
+                file_path=p,
+                media_format=p.suffix.lstrip(".").lower(),
+                isrc=isrc,
+                compute_hash=True,
+                origin=origin,
+                genre=genre,
+                source_origin="external",
+                needs_review=1,
+                duration_sec=duration_sec,
+                bitrate_kbps=bitrate_kbps,
+                year=year,
+                has_cover=has_cover,
+                cover_quality=cover_quality,
+                has_lyrics=has_lyrics,
+            )
+            known_paths.add(resolved_str)
+            added += 1
+
+        return {"pruned": pruned, "added": added}
 
     def record_download(
         self,
@@ -130,16 +409,46 @@ class MediaHistoryDB:
         file_path: str | Path,
         media_format: str,
         isrc: str = "",
+        compute_hash: bool = True,
+        origin: str = "",
+        genre: str = "",
+        source_origin: str = "app",
+        needs_review: int = 0,
+        duration_sec: int = 0,
+        bitrate_kbps: int = 0,
+        year: str = "",
+        has_cover: int = 0,
+        cover_quality: str = "",
+        has_lyrics: int = 0,
+        distinct_version_note: str = "",
     ) -> None:
         if not video_id:
             return
+        resolved = Path(file_path).resolve()
+        f_size = 0
+        sha_hex = ""
+        if resolved.exists():
+            try:
+                f_size = resolved.stat().st_size
+                if compute_hash and f_size > 0:
+                    h = hashlib.sha256()
+                    with open(resolved, "rb") as fp:
+                        while chunk := fp.read(131072):
+                            h.update(chunk)
+                    sha_hex = h.hexdigest()
+            except Exception:
+                pass
+
         now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
         with self._connect() as conn:
             conn.execute(
                 """
                 INSERT INTO download_history (
-                    video_id, title, artist, album, isrc, file_path, media_format, downloaded_at
-                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                    video_id, title, artist, album, isrc, file_path, media_format,
+                    downloaded_at, sha256, file_size, origin, genre,
+                    source_origin, needs_review, duration_sec, bitrate_kbps,
+                    year, has_cover, cover_quality, has_lyrics, distinct_version_note
+                ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ON CONFLICT(video_id) DO UPDATE SET
                     title = excluded.title,
                     artist = excluded.artist,
@@ -147,7 +456,20 @@ class MediaHistoryDB:
                     isrc = excluded.isrc,
                     file_path = excluded.file_path,
                     media_format = excluded.media_format,
-                    downloaded_at = excluded.downloaded_at
+                    downloaded_at = excluded.downloaded_at,
+                    sha256 = excluded.sha256,
+                    file_size = excluded.file_size,
+                    origin = excluded.origin,
+                    genre = excluded.genre,
+                    source_origin = excluded.source_origin,
+                    needs_review = excluded.needs_review,
+                    duration_sec = CASE WHEN excluded.duration_sec > 0 THEN excluded.duration_sec ELSE download_history.duration_sec END,
+                    bitrate_kbps = CASE WHEN excluded.bitrate_kbps > 0 THEN excluded.bitrate_kbps ELSE download_history.bitrate_kbps END,
+                    year = CASE WHEN excluded.year != '' THEN excluded.year ELSE download_history.year END,
+                    has_cover = excluded.has_cover,
+                    cover_quality = CASE WHEN excluded.cover_quality != '' THEN excluded.cover_quality ELSE download_history.cover_quality END,
+                    has_lyrics = excluded.has_lyrics,
+                    distinct_version_note = CASE WHEN excluded.distinct_version_note != '' THEN excluded.distinct_version_note ELSE download_history.distinct_version_note END
                 """,
                 (
                     video_id,
@@ -155,11 +477,57 @@ class MediaHistoryDB:
                     artist,
                     album,
                     isrc,
-                    str(Path(file_path).resolve()),
+                    str(resolved),
                     media_format,
                     now_iso,
+                    sha_hex,
+                    f_size,
+                    origin,
+                    genre,
+                    source_origin or "app",
+                    int(needs_review),
+                    int(duration_sec or 0),
+                    int(bitrate_kbps or 0),
+                    str(year or ""),
+                    int(has_cover or 0),
+                    str(cover_quality or ""),
+                    int(has_lyrics or 0),
+                    str(distinct_version_note or ""),
                 ),
             )
+            conn.commit()
+
+    def mark_reviewed(self, file_path: str | Path) -> None:
+        resolved = str(Path(file_path).resolve())
+        with self._connect() as conn:
+            conn.execute("UPDATE download_history SET needs_review = 0 WHERE file_path = ?", (resolved,))
+            conn.commit()
+
+    def set_distinct_version_note(self, file_path: str | Path, note: str) -> None:
+        resolved = str(Path(file_path).resolve())
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE download_history SET distinct_version_note = ?, needs_review = 0 WHERE file_path = ?",
+                (str(note or ""), resolved),
+            )
+            conn.commit()
+
+    def count_needs_review(self) -> int:
+        with self._connect() as conn:
+            row = conn.execute("SELECT COUNT(*) AS cnt FROM download_history WHERE needs_review = 1").fetchone()
+            return int(row["cnt"]) if row else 0
+
+    def remove_by_file_path(self, file_path: str | Path) -> None:
+        resolved = str(Path(file_path).resolve())
+        with self._connect() as conn:
+            conn.execute("DELETE FROM download_history WHERE file_path = ?", (resolved,))
+            conn.commit()
+
+    def remove_by_video_id(self, video_id: str) -> None:
+        if not video_id:
+            return
+        with self._connect() as conn:
+            conn.execute("DELETE FROM download_history WHERE video_id = ?", (video_id,))
             conn.commit()
 
     def list_recent(self, limit: int = 500) -> list[HistoryEntry]:
@@ -168,21 +536,11 @@ class MediaHistoryDB:
                 "SELECT * FROM download_history ORDER BY downloaded_at DESC LIMIT ?",
                 (int(limit),),
             ).fetchall()
-        return [
-            HistoryEntry(
-                video_id=r["video_id"],
-                title=r["title"],
-                artist=r["artist"],
-                album=r["album"],
-                isrc=r["isrc"],
-                file_path=r["file_path"],
-                media_format=r["media_format"],
-                downloaded_at=r["downloaded_at"],
-            )
-            for r in rows
-        ]
+        return [self._row_to_entry(r) for r in rows]
 
-    def count_total(self) -> int:
+    def count_total(self, existing_only: bool = True) -> int:
+        if existing_only:
+            self.prune_missing_entries()
         with self._connect() as conn:
             row = conn.execute("SELECT COUNT(*) AS cnt FROM download_history").fetchone()
             return int(row["cnt"]) if row else 0
@@ -237,7 +595,8 @@ class MediaHistoryDB:
         """Exporta todo o catálogo da biblioteca nos formatos CSV, JSON e HTML interativo."""
         out = Path(output_dir).resolve()
         out.mkdir(parents=True, exist_ok=True)
-        entries = self.list_recent(limit=10000)
+        self.prune_missing_entries()
+        entries = [e for e in self.list_recent(limit=10000) if Path(e.file_path).is_file()]
         dicts = [asdict(e) for e in entries]
 
         # 1. JSON
@@ -246,9 +605,9 @@ class MediaHistoryDB:
 
         # 2. CSV
         csv_path = out / "Catalogo_Biblioteca.csv"
-        fieldnames = ["video_id", "title", "artist", "album", "isrc", "media_format", "file_path", "downloaded_at"]
+        fieldnames = ["video_id", "title", "artist", "album", "isrc", "media_format", "file_path", "downloaded_at", "sha256", "file_size"]
         with open(csv_path, "w", newline="", encoding="utf-8-sig") as f:
-            writer = csv.DictWriter(f, fieldnames=fieldnames)
+            writer = csv.DictWriter(f, fieldnames=fieldnames, extrasaction="ignore")
             writer.writeheader()
             for d in dicts:
                 writer.writerow(d)
@@ -287,7 +646,7 @@ class MediaHistoryDB:
 </head>
 <body>
   <div class="card">
-    <h1>🎵 Catálogo da Biblioteca — Central de Música & Vídeo</h1>
+    <h1>Catálogo da Biblioteca — Central Studio</h1>
     <p>Total de faixas catalogadas: <strong>{len(entries)}</strong></p>
     <table>
       <thead>
@@ -303,6 +662,161 @@ class MediaHistoryDB:
         html_path.write_text(html_doc, encoding="utf-8")
 
         return {"json": json_path, "csv": csv_path, "html": html_path}
+
+    # --- FILA PERSISTENTE (CRASH-SAFE QUEUE) ---
+    def save_persistent_queue(self, items: list[dict[str, Any]]) -> None:
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        with self._connect() as conn:
+            conn.execute("DELETE FROM persistent_queue")
+            for it in items:
+                conn.execute(
+                    """
+                    INSERT OR REPLACE INTO persistent_queue (
+                        item_id, title, uploader, url, duration_seconds, category,
+                        album_name, release_year, thumbnail_url, selected, status, updated_at
+                    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                    """,
+                    (
+                        str(it.get("item_id") or ""),
+                        str(it.get("title") or "Faixa"),
+                        str(it.get("uploader") or "Artista"),
+                        str(it.get("url") or ""),
+                        int(it.get("duration_seconds") or 0),
+                        str(it.get("category") or "Vídeo"),
+                        str(it.get("album_name") or "Singles"),
+                        str(it.get("release_year") or ""),
+                        str(it.get("thumbnail_url") or ""),
+                        1 if it.get("selected", True) else 0,
+                        str(it.get("status") or "pending"),
+                        now_iso,
+                    ),
+                )
+            conn.commit()
+
+    def update_queue_item_status(self, item_id: str, status: str) -> None:
+        now_iso = datetime.now(timezone.utc).strftime("%Y-%m-%d %H:%M:%S UTC")
+        with self._connect() as conn:
+            conn.execute(
+                "UPDATE persistent_queue SET status = ?, updated_at = ? WHERE item_id = ?",
+                (status, now_iso, item_id),
+            )
+            conn.commit()
+
+    def load_pending_queue(self) -> list[dict[str, Any]]:
+        with self._connect() as conn:
+            rows = conn.execute(
+                "SELECT * FROM persistent_queue WHERE status != 'completed' ORDER BY rowid ASC"
+            ).fetchall()
+        return [dict(r) for r in rows]
+
+    def clear_persistent_queue(self) -> None:
+        with self._connect() as conn:
+            conn.execute("DELETE FROM persistent_queue")
+            conn.commit()
+
+    # --- ANALYTICS & AUDITORIA DE INTEGRIDADE SHA-256 ---
+    def get_library_analytics(self, library_root: str | Path | None = None) -> dict[str, Any]:
+        if library_root is not None:
+            self.sync_filesystem_with_db(library_root)
+        else:
+            self.prune_missing_entries()
+        entries = self.list_recent(limit=10000)
+        total_tracks = len(entries)
+        total_bytes = 0
+        with_isrc = 0
+        with_lrc = 0
+        existing_files = 0
+        formats: dict[str, int] = {}
+        artists: dict[str, int] = {}
+        albums: set[str] = set()
+
+        for e in entries:
+            fmt = (e.media_format or "mp3").upper()
+            formats[fmt] = formats.get(fmt, 0) + 1
+            if e.artist:
+                artists[e.artist] = artists.get(e.artist, 0) + 1
+            if e.album:
+                albums.add(f"{e.artist}::{e.album}")
+            if e.isrc:
+                with_isrc += 1
+
+            p = Path(e.file_path)
+            if p.exists():
+                existing_files += 1
+                size = e.file_size if e.file_size > 0 else p.stat().st_size
+                total_bytes += size
+                if p.with_suffix(".lrc").exists():
+                    with_lrc += 1
+
+        top_artists = [
+            {"artist": k, "count": v}
+            for k, v in sorted(artists.items(), key=lambda kv: kv[1], reverse=True)[:6]
+        ]
+
+        health_score = 100
+        if total_tracks > 0:
+            presence_ratio = existing_files / total_tracks
+            isrc_ratio = with_isrc / total_tracks
+            lrc_ratio = with_lrc / total_tracks
+            health_score = int(round((presence_ratio * 60) + (isrc_ratio * 20) + (lrc_ratio * 20)))
+
+        return {
+            "total_tracks": total_tracks,
+            "existing_files": existing_files,
+            "total_size_mb": round(total_bytes / (1024 * 1024), 2),
+            "unique_artists": len(artists),
+            "unique_albums": len(albums),
+            "with_isrc_count": with_isrc,
+            "with_lrc_count": with_lrc,
+            "health_score": health_score,
+            "formats": formats,
+            "top_artists": top_artists,
+            "watchlist_count": len(self.list_watchlist()),
+        }
+
+    def verify_library_integrity(self, clean_missing: bool = False) -> dict[str, Any]:
+        """Verifica se todos os arquivos catalogados existem e se o hash SHA-256 permanece íntegro."""
+        entries = self.list_recent(limit=5000)
+        intact = 0
+        missing: list[str] = []
+        corrupted: list[str] = []
+        missing_ids: list[str] = []
+
+        for e in entries:
+            p = Path(e.file_path)
+            if not p.exists():
+                missing.append(f"{e.artist} — {e.title} ({e.file_path})")
+                missing_ids.append(e.video_id)
+                continue
+            if e.sha256:
+                h = hashlib.sha256()
+                try:
+                    with open(p, "rb") as fp:
+                        while chunk := fp.read(131072):
+                            h.update(chunk)
+                    if h.hexdigest() != e.sha256:
+                        corrupted.append(f"{e.artist} — {e.title}")
+                        continue
+                except Exception:
+                    corrupted.append(f"{e.artist} — {e.title}")
+                    continue
+            intact += 1
+
+        if clean_missing and missing_ids:
+            with self._connect() as conn:
+                conn.executemany(
+                    "DELETE FROM download_history WHERE video_id = ?",
+                    [(vid,) for vid in missing_ids],
+                )
+                conn.commit()
+
+        return {
+            "checked": len(entries),
+            "intact": intact,
+            "missing": missing,
+            "corrupted": corrupted,
+            "cleaned_missing": len(missing_ids) if clean_missing else 0,
+        }
 
 
 @dataclass
@@ -364,8 +878,7 @@ def write_media_server_assets(
     if cover_bytes:
         for img_name in ("cover.jpg", "folder.jpg"):
             img_path = folder / img_name
-            if not img_path.exists():
-                img_path.write_bytes(cover_bytes)
+            img_path.write_bytes(cover_bytes)
             created.append(img_path)
 
     root = ET.Element("album")

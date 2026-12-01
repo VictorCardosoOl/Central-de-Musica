@@ -37,8 +37,11 @@ import base64
 import re
 import struct
 from dataclasses import asdict, dataclass, field
+from io import BytesIO
 from pathlib import Path
 from typing import Any
+
+from PIL import Image
 
 from mutagen.flac import FLAC, Picture
 from mutagen.oggopus import OggOpus
@@ -112,6 +115,7 @@ class MediaMetadata:
     record_label: str = ""
     release_date: str = ""      # Ex: 2026-11-26 ou 2026
     original_year: str = ""     # Ex: 1998 (para remasters/reissues)
+    origin: str = ""            # 'Nacional' ou 'Internacional'
     genre: str = "Music"
     isrc: str = ""
     musicbrainz_track_id: str = ""
@@ -143,6 +147,27 @@ class MediaMetadata:
             self.album_sort = _make_sort_name(self.album)
         if not self.original_year and self.release_date:
             self.original_year = self.release_date[:4]
+        # Se houver letra sincronizada (.LRC) mas unsynced_lyrics estiver vazia,
+        # preenche unsynced_lyrics sem timestamps para que o iPhone (iOS Music) e iTunes exibam a letra!
+        if self.synced_lyrics_lrc and not self.unsynced_lyrics.strip():
+            lines_clean: list[str] = []
+            for raw_ln in self.synced_lyrics_lrc.splitlines():
+                c_ln = re.sub(r"\[\d{1,2}:\d{2}(?:\.\d{1,3})?\]", "", raw_ln).strip()
+                if not re.match(r"^\[[a-z]{2,4}:.*\]$", c_ln, flags=re.IGNORECASE):
+                    lines_clean.append(c_ln)
+            self.unsynced_lyrics = "\n".join(lines_clean).strip()
+        # Garante que o compositor inclua o autor/frontman + banda (ex: 'Alex Turner, Arctic Monkeys')
+        try:
+            from enrichment import resolve_composer_for_artist
+
+            self.composer = resolve_composer_for_artist(
+                artist=self.artist,
+                album_artist=self.album_artist,
+                existing_composer=self.composer,
+            )
+        except Exception:
+            if not self.composer:
+                self.composer = self.artist
 
     def to_summary_dict(self) -> dict[str, Any]:
         d = asdict(self)
@@ -249,7 +274,7 @@ def build_metadata_from_yt_info(
         except Exception:
             square_cover = None
 
-    description = str(info.get("description") or "").strip()
+    raw_genre = str(info.get("genre") or (info.get("categories") or ["Music"])[0]).strip()
 
     meta = MediaMetadata(
         title=raw_title,
@@ -261,18 +286,20 @@ def build_metadata_from_yt_info(
         disc_number=int(info.get("disc_number") or 1),
         disc_total=1,
         is_compilation=is_compilation,
-        composer=str(info.get("composer") or artist),
+        composer=str(info.get("composer") or ""),
         lyricist=str(info.get("lyricist") or ""),
         producer=str(info.get("creator") or artist),
         record_label=str(info.get("publisher") or info.get("channel") or "YouTube Music"),
         release_date=release_date,
         original_year=year_str,
-        genre=str(info.get("genre") or (info.get("categories") or ["Music"])[0]),
+        genre=raw_genre,
         isrc=str(info.get("isrc") or ""),
         musicbrainz_track_id=str(info.get("musicbrainz_track_id") or ""),
         explicit=bool(info.get("age_limit", 0) >= 18),
         cover_bytes=square_cover,
-        unsynced_lyrics=description[:4000] if description else "",
+        # IMPORTANTE: Nunca colocar a descrição do vídeo do YouTube em unsynced_lyrics,
+        # pois o iPhone (iOS Music) exibe USLT/©lyr como a letra da música!
+        unsynced_lyrics="",
         chapters=chapters,
         source_url=str(info.get("webpage_url") or ""),
     )
@@ -310,6 +337,23 @@ def write_metadata(file_path: str | Path, meta: MediaMetadata, write_lrc_sidecar
         lrc_path.write_text(meta.synced_lyrics_lrc, encoding="utf-8")
 
 
+def _ensure_baseline_square_cover(raw_bytes: bytes) -> bytes:
+    """Garante capa JPEG baseline quadrada 1:1 compatível com Windows Explorer, WMP e iOS."""
+    try:
+        with Image.open(BytesIO(raw_bytes)) as img:
+            fmt = (img.format or "").upper()
+            w, h = img.size
+            is_prog = bool(img.info.get("progressive"))
+            if fmt == "JPEG" and w == h and w >= 300 and not is_prog:
+                return raw_bytes
+    except Exception:
+        pass
+    try:
+        return process_and_crop_cover_art(raw_bytes, target_size=800)
+    except Exception:
+        return raw_bytes
+
+
 def _write_id3v24(path: Path, meta: MediaMetadata) -> None:
     try:
         tags = ID3(str(path))
@@ -317,51 +361,63 @@ def _write_id3v24(path: Path, meta: MediaMetadata) -> None:
         tags = ID3()
 
     tags.clear()
+    tags.delall("APIC")
 
     # 1. Identificação e Agrupamento
-    tags.add(TIT2(encoding=Encoding.UTF8, text=[meta.title]))
-    tags.add(TPE1(encoding=Encoding.UTF8, text=[meta.artist]))
-    tags.add(TPE2(encoding=Encoding.UTF8, text=[meta.album_artist]))
-    tags.add(TALB(encoding=Encoding.UTF8, text=[meta.album]))
-    tags.add(TRCK(encoding=Encoding.UTF8, text=[f"{meta.track_number}/{meta.track_total}"]))
-    tags.add(TPOS(encoding=Encoding.UTF8, text=[f"{meta.disc_number}/{meta.disc_total}"]))
-    tags.add(TCMP(encoding=Encoding.UTF8, text=["1" if meta.is_compilation else "0"]))
+    # Nota para iPhone (iOS Music) / iTunes: quando uma faixa avulsa fica com TALB genérico "Singles",
+    # o iOS pode agrupar capas de singles distintos no cache de álbum do aparelho.
+    # Se o álbum ainda for genérico "Singles", grava como "{Título} - Single" (padrão oficial Apple Music / iTunes)
+    # quando não fizer parte de uma coletânea multi-faixas, evitando colisão de capas no iPhone!
+    effective_album = (
+        f"{meta.title} - Single"
+        if (meta.album.strip().lower() == "singles" and meta.track_total <= 1 and not meta.is_compilation)
+        else meta.album
+    )
+    tags.add(TIT2(encoding=Encoding.UTF16, text=[meta.title]))
+    tags.add(TPE1(encoding=Encoding.UTF16, text=[meta.artist]))
+    tags.add(TPE2(encoding=Encoding.UTF16, text=[meta.album_artist]))
+    tags.add(TALB(encoding=Encoding.UTF16, text=[effective_album]))
+    tags.add(TRCK(encoding=Encoding.UTF16, text=[f"{meta.track_number}/{meta.track_total}"]))
+    tags.add(TPOS(encoding=Encoding.UTF16, text=[f"{meta.disc_number}/{meta.disc_total}"]))
+    tags.add(TCMP(encoding=Encoding.UTF16, text=["1" if meta.is_compilation else "0"]))
 
     # Tags de Ordenação (Sort)
-    tags.add(TSOT(encoding=Encoding.UTF8, text=[meta.title_sort]))
-    tags.add(TSOP(encoding=Encoding.UTF8, text=[meta.artist_sort]))
-    tags.add(TSOA(encoding=Encoding.UTF8, text=[meta.album_sort]))
-    tags.add(TSOC(encoding=Encoding.UTF8, text=[meta.album_artist_sort]))
-    tags.add(TXXX(encoding=Encoding.UTF8, desc="ALBUMARTISTSORT", text=[meta.album_artist_sort]))
+    tags.add(TSOT(encoding=Encoding.UTF16, text=[meta.title_sort]))
+    tags.add(TSOP(encoding=Encoding.UTF16, text=[meta.artist_sort]))
+    tags.add(TSOA(encoding=Encoding.UTF16, text=[meta.album_sort]))
+    tags.add(TSOC(encoding=Encoding.UTF16, text=[meta.album_artist_sort]))
+    tags.add(TXXX(encoding=Encoding.UTF16, desc="ALBUMARTISTSORT", text=[meta.album_artist_sort]))
 
     # 2. Ficha Técnica
     if meta.composer:
-        tags.add(TCOM(encoding=Encoding.UTF8, text=[meta.composer]))
+        tags.add(TCOM(encoding=Encoding.UTF16, text=[meta.composer]))
     if meta.lyricist:
-        tags.add(TEXT(encoding=Encoding.UTF8, text=[meta.lyricist]))
+        tags.add(TEXT(encoding=Encoding.UTF16, text=[meta.lyricist]))
     if meta.producer:
-        tags.add(TIPL(encoding=Encoding.UTF8, people=[["producer", meta.producer]]))
+        tags.add(TIPL(encoding=Encoding.UTF16, people=[["producer", meta.producer]]))
     if meta.record_label:
-        tags.add(TPUB(encoding=Encoding.UTF8, text=[meta.record_label]))
+        tags.add(TPUB(encoding=Encoding.UTF16, text=[meta.record_label]))
     if meta.release_date:
-        tags.add(TDRC(encoding=Encoding.UTF8, text=[meta.release_date]))
+        tags.add(TDRC(encoding=Encoding.UTF16, text=[meta.release_date]))
     if meta.original_year:
-        tags.add(TDOR(encoding=Encoding.UTF8, text=[meta.original_year]))
+        tags.add(TDOR(encoding=Encoding.UTF16, text=[meta.original_year]))
     if meta.genre:
-        tags.add(TCON(encoding=Encoding.UTF8, text=[meta.genre]))
+        tags.add(TCON(encoding=Encoding.UTF16, text=[meta.genre]))
+    if meta.origin:
+        tags.add(TXXX(encoding=Encoding.UTF16, desc="ORIGIN", text=[meta.origin]))
     if meta.isrc:
-        tags.add(TSRC(encoding=Encoding.UTF8, text=[meta.isrc]))
+        tags.add(TSRC(encoding=Encoding.UTF16, text=[meta.isrc]))
     if meta.bpm and meta.bpm > 0:
-        tags.add(TBPM(encoding=Encoding.UTF8, text=[str(int(meta.bpm))]))
+        tags.add(TBPM(encoding=Encoding.UTF16, text=[str(int(meta.bpm))]))
     if meta.initial_key:
-        tags.add(TKEY(encoding=Encoding.UTF8, text=[meta.initial_key]))
+        tags.add(TKEY(encoding=Encoding.UTF16, text=[meta.initial_key]))
     if meta.musicbrainz_track_id:
         tags.add(
             UFID(owner="http://musicbrainz.org", data=meta.musicbrainz_track_id.encode("utf-8"))
         )
         tags.add(
             TXXX(
-                encoding=Encoding.UTF8,
+                encoding=Encoding.UTF16,
                 desc="MusicBrainz Release Track Id",
                 text=[meta.musicbrainz_track_id],
             )
@@ -370,32 +426,33 @@ def _write_id3v24(path: Path, meta: MediaMetadata) -> None:
     # Flag Explicit (1 = Explicit, 0 = Clean)
     tags.add(
         TXXX(
-            encoding=Encoding.UTF8,
+            encoding=Encoding.UTF16,
             desc="ITUNESADVISORY",
             text=["1" if meta.explicit else "0"],
         )
     )
 
     # 3. Recursos Ricos e Técnicos
-    # Capa 1:1
+    # Capa 1:1 JPEG baseline única (desc="" + ID3v2.3 garante leitura idêntica no Windows Explorer e WMP/iTunes)
     if meta.cover_bytes:
+        safe_cover = _ensure_baseline_square_cover(meta.cover_bytes)
         tags.add(
             APIC(
-                encoding=Encoding.UTF8,
+                encoding=Encoding.LATIN1,
                 mime="image/jpeg",
                 type=3,  # Front Cover
-                desc="Cover (1:1)",
-                data=meta.cover_bytes,
+                desc="",
+                data=safe_cover,
             )
         )
 
-    # Letras Estáticas (USLT)
+    # Letras Estáticas (USLT — desc="" e lang="eng" garantem exibição nativa no app Música do iPhone / iOS)
     if meta.unsynced_lyrics:
         tags.add(
             USLT(
-                encoding=Encoding.UTF8,
-                lang="por",
-                desc="Lyrics",
+                encoding=Encoding.UTF16,
+                lang="eng",
+                desc="",
                 text=meta.unsynced_lyrics,
             )
         )
@@ -406,7 +463,7 @@ def _write_id3v24(path: Path, meta: MediaMetadata) -> None:
         if sylt_entries:
             tags.add(
                 SYLT(
-                    encoding=Encoding.UTF8,
+                    encoding=Encoding.UTF16,
                     lang="por",
                     format=2,  # milissegundos
                     type=1,    # letras
@@ -415,7 +472,7 @@ def _write_id3v24(path: Path, meta: MediaMetadata) -> None:
                 )
             )
 
-    # Capítulos ID3v2.4 (CHAP + CTOC)
+    # Capítulos ID3v2 (CHAP + CTOC)
     if meta.chapters:
         child_ids: list[str] = []
         for idx, ch in enumerate(meta.chapters, start=1):
@@ -426,7 +483,7 @@ def _write_id3v24(path: Path, meta: MediaMetadata) -> None:
                     element_id=elem_id,
                     start_time=ch.start_ms,
                     end_time=ch.end_ms,
-                    sub_frames=[TIT2(encoding=Encoding.UTF8, text=[ch.title])],
+                    sub_frames=[TIT2(encoding=Encoding.UTF16, text=[ch.title])],
                 )
             )
         tags.add(
@@ -434,25 +491,26 @@ def _write_id3v24(path: Path, meta: MediaMetadata) -> None:
                 element_id="toc1",
                 flags=CTOCFlags.TOP_LEVEL | CTOCFlags.ORDERED,
                 child_element_ids=child_ids,
-                sub_frames=[TIT2(encoding=Encoding.UTF8, text=["Índice de Capítulos"])],
+                sub_frames=[TIT2(encoding=Encoding.UTF16, text=["Índice de Capítulos"])],
             )
         )
 
     # Normalização de Volume (ReplayGain / LUFS)
     tags.add(
-        TXXX(encoding=Encoding.UTF8, desc="REPLAYGAIN_TRACK_GAIN", text=[meta.replaygain_track_gain])
+        TXXX(encoding=Encoding.UTF16, desc="REPLAYGAIN_TRACK_GAIN", text=[meta.replaygain_track_gain])
     )
     tags.add(
-        TXXX(encoding=Encoding.UTF8, desc="REPLAYGAIN_TRACK_PEAK", text=[meta.replaygain_track_peak])
+        TXXX(encoding=Encoding.UTF16, desc="REPLAYGAIN_TRACK_PEAK", text=[meta.replaygain_track_peak])
     )
     tags.add(
-        TXXX(encoding=Encoding.UTF8, desc="REPLAYGAIN_ALBUM_GAIN", text=[meta.replaygain_album_gain])
+        TXXX(encoding=Encoding.UTF16, desc="REPLAYGAIN_ALBUM_GAIN", text=[meta.replaygain_album_gain])
     )
     tags.add(
-        TXXX(encoding=Encoding.UTF8, desc="REPLAYGAIN_ALBUM_PEAK", text=[meta.replaygain_album_peak])
+        TXXX(encoding=Encoding.UTF16, desc="REPLAYGAIN_ALBUM_PEAK", text=[meta.replaygain_album_peak])
     )
 
-    tags.save(str(path), v2_version=4)
+    tags.update_to_v23()
+    tags.save(str(path), v2_version=3, v1=0)
 
 
 def _write_mp4_atoms(path: Path, meta: MediaMetadata) -> None:
@@ -461,10 +519,15 @@ def _write_mp4_atoms(path: Path, meta: MediaMetadata) -> None:
         mp4.add_tags()
 
     t = mp4.tags
+    effective_album = (
+        f"{meta.title} - Single"
+        if (meta.album.strip().lower() == "singles" and meta.track_total <= 1 and not meta.is_compilation)
+        else meta.album
+    )
     t["\xa9nam"] = [meta.title]
     t["\xa9ART"] = [meta.artist]
     t["aART"] = [meta.album_artist]
-    t["\xa9alb"] = [meta.album]
+    t["\xa9alb"] = [effective_album]
     t["trkn"] = [(meta.track_number, meta.track_total)]
     t["disk"] = [(meta.disc_number, meta.disc_total)]
     t["cpil"] = bool(meta.is_compilation)
@@ -499,6 +562,7 @@ def _write_mp4_atoms(path: Path, meta: MediaMetadata) -> None:
     _set_freeform("PRODUCER", meta.producer)
     _set_freeform("LABEL", meta.record_label)
     _set_freeform("ORIGINALYEAR", meta.original_year)
+    _set_freeform("ORIGIN", meta.origin)
     _set_freeform("ISRC", meta.isrc)
     _set_freeform("initialkey", meta.initial_key)
     _set_freeform("MusicBrainz Track Id", meta.musicbrainz_track_id)
@@ -542,6 +606,8 @@ def _write_flac_vorbis(path: Path, meta: MediaMetadata) -> None:
         flac["ORIGINALYEAR"] = meta.original_year
     if meta.genre:
         flac["GENRE"] = meta.genre
+    if meta.origin:
+        flac["ORIGIN"] = meta.origin
     if meta.isrc:
         flac["ISRC"] = meta.isrc
     if meta.bpm and meta.bpm > 0:
@@ -597,6 +663,8 @@ def _write_opus_vorbis(path: Path, meta: MediaMetadata) -> None:
         opus["ORIGINALYEAR"] = meta.original_year
     if meta.genre:
         opus["GENRE"] = meta.genre
+    if meta.origin:
+        opus["ORIGIN"] = meta.origin
     if meta.isrc:
         opus["ISRC"] = meta.isrc
     if meta.bpm and meta.bpm > 0:
@@ -639,7 +707,8 @@ def read_metadata_inspector(file_path: str | Path) -> dict[str, Any]:
 
     if ext == ".mp3":
         tags = ID3(str(path))
-        result["standard"] = "ID3v2.4"
+        ver = getattr(tags, "version", (2, 3, 0))
+        result["standard"] = f"ID3v{ver[0]}.{ver[1]}"
         t_map = result["tags"]
         t_map["TIT2 (Título)"] = str(tags.get("TIT2", ""))
         t_map["TPE1 (Artista da Faixa)"] = str(tags.get("TPE1", ""))
@@ -654,14 +723,26 @@ def read_metadata_inspector(file_path: str | Path) -> dict[str, Any]:
         t_map["TCOM (Compositor)"] = str(tags.get("TCOM", ""))
         t_map["TEXT (Letrista)"] = str(tags.get("TEXT", ""))
         t_map["TPUB (Gravadora)"] = str(tags.get("TPUB", ""))
-        t_map["TDRC (Data Lançamento)"] = str(tags.get("TDRC", ""))
-        t_map["TDOR (Ano Original)"] = str(tags.get("TDOR", ""))
+        t_map["TDRC (Data Lançamento)"] = str(tags.get("TDRC") or tags.get("TYER") or "")
+        t_map["TDOR (Ano Original)"] = str(tags.get("TDOR") or tags.get("TORY") or "")
         t_map["TCON (Gênero)"] = str(tags.get("TCON", ""))
         t_map["TSRC (ISRC)"] = str(tags.get("TSRC", ""))
         t_map["TBPM (BPM)"] = str(tags.get("TBPM", ""))
         t_map["TKEY (Tom Musical)"] = str(tags.get("TKEY", ""))
         apics = tags.getall("APIC")
-        t_map["APIC (Capa 1:1)"] = f"Presente ({len(apics[0].data)} bytes)" if apics else "Ausente"
+        if apics:
+            cov_detail = f"{len(apics[0].data)} bytes"
+            try:
+                with Image.open(BytesIO(apics[0].data)) as c_im:
+                    cw, ch = c_im.size
+                    ratio_warn = " [Não 1:1]" if abs(cw - ch) > max(cw, ch) * 0.08 else " [1:1]"
+                    cov_detail = f"{cw}×{ch}px{ratio_warn}, {len(apics[0].data)} bytes, {apics[0].mime}"
+            except Exception:
+                pass
+            extra = f" (+{len(apics) - 1} extra)" if len(apics) > 1 else ""
+            t_map["APIC (Capa 1:1)"] = f"Presente ({cov_detail}){extra}"
+        else:
+            t_map["APIC (Capa 1:1)"] = "Ausente"
         chaps = tags.getall("CHAP")
         t_map["CHAP (Capítulos)"] = f"{len(chaps)} capítulo(s)"
         for txxx in tags.getall("TXXX"):

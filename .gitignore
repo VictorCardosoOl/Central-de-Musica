@@ -1,5 +1,49 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# Ambientes virtuais Python
+.venv/
+venv/
+env/
+ENV/
+
+# Artefatos de compilação e distribuição (PyInstaller / setuptools)
 build/
 dist/
-__pycache__/
 *.spec
+*.egg-info/
+.installed.cfg
+*.egg
+
+# Binários locais temporários empacotados no build
 ffmpeg.exe
+ffprobe.exe
+
+# Bancos de dados SQLite locais, WAL/SHM e logs de execução
+*.db
+*.db-wal
+*.db-shm
+*.sqlite
+*.sqlite3
+*.log
+logs/
+
+# Cache de testes e cobertura
+.pytest_cache/
+.coverage
+htmlcov/
+.mypy_cache/
+.ruff_cache/
+
+# Arquivos de sistema operacional e editores
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.tmp
+*._dsp_tmp*
+*.part
+*.ytdl

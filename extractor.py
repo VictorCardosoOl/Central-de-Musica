@@ -8,11 +8,28 @@ Gerenciador de Detecção Inteligente de URLs e Extração de Mídia:
 from __future__ import annotations
 
 import re
+import shutil
 import urllib.request
 from dataclasses import dataclass, field
 from typing import Any, Literal
 
 import yt_dlp
+
+
+def build_yt_runtime_opts() -> dict[str, Any]:
+    """
+    Configura automaticamente o runtime JavaScript local (Deno, Node.js ou Bun) caso esteja
+    instalado no sistema, evitando avisos de depreciação de EJS e formatos ausentes no yt-dlp.
+    """
+    js_runtimes: dict[str, dict[str, str]] = {}
+    for rt_name in ("deno", "node", "bun"):
+        exe_path = shutil.which(rt_name)
+        if exe_path:
+            js_runtimes[rt_name] = {"path": exe_path}
+            break
+    if js_runtimes:
+        return {"js_runtimes": js_runtimes}
+    return {}
 
 from security import (
     RateLimiter,
@@ -97,6 +114,29 @@ def _is_entry_unavailable(entry: dict[str, Any] | None) -> tuple[bool, str]:
     return False, ""
 
 
+def _is_non_music_noise_entry(title: str, uploader: str = "", duration_sec: int = 0) -> bool:
+    """
+    Detecta vídeos claramente informativos, tutoriais de sistemas/governo, telejornais ou
+    erros de aplicativos (ex: 'gov parou de funcionar', 'como resolver erro no app...')
+    para que nunca entrem como faixas musicais em playlists.
+    """
+    t_low = (title or "").strip().lower()
+    if not t_low:
+        return True
+
+    noise_patterns = (
+        r"\bgov(?:\.br)?\s+parou\b",
+        r"\bparou\s+de\s+funcionar\b",
+        r"\bcomo\s+(?:resolver|corrigir|consertar|fazer\s+login|recuperar\s+senha|desbloquear)\b",
+        r"\b(?:erro|bug|falha)\s+(?:no\s+aplicativo|no\s+app|no\s+sistema|do\s+gov|no\s+caixa\s+tem|no\s+inss)\b",
+        r"\b(?:plantão|telejornal|boletim\s+informativo|notícias\s+de\s+hoje|pronunciamento\s+oficial)\b",
+    )
+    for pat in noise_patterns:
+        if re.search(pat, t_low):
+            return True
+    return False
+
+
 def _classify_artist_entry(entry: dict[str, Any]) -> str:
     """
     Classifica um item retornado de uma página de artista/canal em:
@@ -150,6 +190,7 @@ class SmartMediaExtractor:
             "no_warnings": True,
             "extract_flat": True,
             "ignoreerrors": True,
+            **build_yt_runtime_opts(),
         }
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(analysis.normalized_url, download=False)
@@ -212,6 +253,59 @@ class SmartMediaExtractor:
             items=items,
         )
 
+    def detect_multiple_urls(
+        self,
+        raw_urls: list[str],
+        progress_callback: Any = None,
+    ) -> DetectionCollection:
+        """
+        Analisa múltiplos links (ex: 2, 3, 4 ou 5 URLs de vídeos ou playlists enviados juntos
+        na barra expansível de multi-URL) e combina todos os itens válidos em uma única fila limpa,
+        sem misturar com análises antigas.
+        """
+        clean_inputs = [u.strip() for u in raw_urls if u and u.strip()]
+        if not clean_inputs:
+            raise ValueError("Nenhuma URL informada.")
+        if len(clean_inputs) == 1:
+            return self.detect_url(clean_inputs[0], allow_search_query=True)
+
+        combined_items: list[DetectedMediaItem] = []
+        seen_ids: set[str] = set()
+        first_thumb: bytes | None = None
+        first_analysis: URLAnalysisResult | None = None
+        source_titles: list[str] = []
+
+        total = len(clean_inputs)
+        for idx, raw_u in enumerate(clean_inputs, start=1):
+            if progress_callback:
+                progress_callback(idx, total, f"Analisando link [{idx}/{total}]: {raw_u[:65]}...")
+            try:
+                col = self.detect_url(raw_u, allow_search_query=True)
+                if first_analysis is None:
+                    first_analysis = col.url_analysis
+                if first_thumb is None and col.thumbnail_bytes:
+                    first_thumb = col.thumbnail_bytes
+                source_titles.append(col.header_title)
+                for it in col.items:
+                    if it.item_id not in seen_ids:
+                        seen_ids.add(it.item_id)
+                        combined_items.append(it)
+            except Exception:
+                continue
+
+        if not combined_items:
+            raise ValueError("Não foi possível extrair faixas dos links informados.")
+
+        dummy_analysis = first_analysis or analyze_and_validate_url("https://www.youtube.com/watch?v=dQw4w9WgXcQ")
+        return DetectionCollection(
+            url_analysis=dummy_analysis,
+            header_title=f"Múltiplos Links ({len(clean_inputs)} URLs • {len(combined_items)} faixas)",
+            header_subtitle=" + ".join(source_titles[:3]) + (f" (+{len(source_titles) - 3})" if len(source_titles) > 3 else ""),
+            thumbnail_bytes=first_thumb,
+            is_compilation=True,
+            items=combined_items,
+        )
+
     def resolve_batch_list(
         self,
         raw_lines: list[str],
@@ -262,6 +356,7 @@ class SmartMediaExtractor:
                 "extract_flat": True,
                 "playlistend": 1 if analysis.kind == "search" else 50,
                 "ignoreerrors": True,
+                **build_yt_runtime_opts(),
             }
             try:
                 with yt_dlp.YoutubeDL(ydl_opts) as ydl:
@@ -337,6 +432,7 @@ class SmartMediaExtractor:
             "noplaylist": True,
             "extract_flat": False,
             "ignoreerrors": False,
+            **build_yt_runtime_opts(),
         }
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(analysis.normalized_url, download=False)
@@ -386,14 +482,41 @@ class SmartMediaExtractor:
         )
 
     def _detect_playlist(self, analysis: URLAnalysisResult) -> DetectionCollection:
+        # Sempre usa a URL canônica apropriada:
+        # - Playlists normais (PL..., OLAK..., UU...): /playlist?list=<id>
+        # - Mixes RD... (RD<video_id>, RDAMVM<video_id>): o YouTube rejeita /playlist?list=RD...,
+        #   mas aceita /watch?v=<seed>&list=RD... retornando todas as faixas do mix!
+        pid = analysis.playlist_id or ""
+        if pid.startswith("RD"):
+            seed_vid = analysis.video_id or ""
+            if not seed_vid and len(pid) == 13:
+                seed_vid = pid[2:]
+            elif not seed_vid and pid.startswith("RDAMVM") and len(pid) == 17:
+                seed_vid = pid[6:]
+            target_playlist_url = (
+                f"https://www.youtube.com/watch?v={seed_vid}&list={pid}"
+                if seed_vid
+                else analysis.normalized_url
+            )
+        elif pid and not pid.startswith("MPREb_"):
+            target_playlist_url = f"https://www.youtube.com/playlist?list={pid}"
+        else:
+            target_playlist_url = analysis.normalized_url
+
         ydl_opts = {
             "quiet": True,
             "no_warnings": True,
             "extract_flat": "in_playlist",
+            "noplaylist": False,
+            "playlistend": 250,
             "ignoreerrors": True,
+            **build_yt_runtime_opts(),
         }
+        info = None
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(analysis.normalized_url, download=False)
+            info = ydl.extract_info(target_playlist_url, download=False)
+            if (not info or not info.get("entries")) and target_playlist_url != analysis.normalized_url:
+                info = ydl.extract_info(analysis.normalized_url, download=False)
 
         if not info:
             raise ValueError("Não foi possível ler a playlist informada.")
@@ -402,7 +525,7 @@ class SmartMediaExtractor:
         playlist_uploader = str(info.get("uploader") or info.get("channel") or "Vários Artistas")
         playlist_uploader = re.sub(r"\s*-\s*Topic$", "", playlist_uploader, flags=re.IGNORECASE).strip()
 
-        raw_entries = info.get("entries") or []
+        raw_entries = list(info.get("entries") or [])
         items: list[DetectedMediaItem] = []
         seen_ids: set[str] = set()
         skipped_unavailable = 0
@@ -416,6 +539,13 @@ class SmartMediaExtractor:
                 skipped_unavailable += 1
                 continue
 
+            entry_title_raw = str(raw_entry.get("title") or "").strip()
+            entry_uploader_raw = str(raw_entry.get("uploader") or raw_entry.get("channel") or playlist_uploader)
+            duration_raw = int(raw_entry.get("duration") or 0)
+            if _is_non_music_noise_entry(entry_title_raw, entry_uploader_raw, duration_raw):
+                skipped_unavailable += 1
+                continue
+
             v_id = str(raw_entry.get("id") or "")
             if v_id and v_id in seen_ids:
                 dedup_count += 1
@@ -424,7 +554,7 @@ class SmartMediaExtractor:
                 seen_ids.add(v_id)
 
             track_idx += 1
-            entry_title = str(raw_entry.get("title") or f"Faixa {track_idx}")
+            entry_title = entry_title_raw or f"Faixa {track_idx}"
             entry_uploader = str(raw_entry.get("uploader") or raw_entry.get("channel") or playlist_uploader)
             entry_uploader = re.sub(r"\s*-\s*Topic$", "", entry_uploader, flags=re.IGNORECASE).strip()
             distinct_uploaders.add(entry_uploader.lower())
@@ -487,6 +617,7 @@ class SmartMediaExtractor:
             "extract_flat": True,
             "playlistend": max_items,
             "ignoreerrors": True,
+            **build_yt_runtime_opts(),
         }
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
             info = ydl.extract_info(analysis.normalized_url, download=False)

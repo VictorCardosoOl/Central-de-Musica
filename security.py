@@ -162,41 +162,48 @@ def analyze_and_validate_url(raw_url: str, allow_search_query: bool = False) -> 
         short_id = path.strip("/").split("/")[0]
         if not short_id or not re.match(r"^[A-Za-z0-9_-]{6,20}$", short_id):
             return URLAnalysisResult(False, "invalid", "", "ID de vídeo curto inválido.")
-        if list_id and re.match(r"^[A-Za-z0-9_-]{10,64}$", list_id):
+        # Ignora mixes automáticos de rádio do YouTube (RD...) em links curtos de vídeo único
+        if list_id and re.match(r"^[A-Za-z0-9_-]{10,64}$", list_id) and not list_id.startswith("RD"):
+            canonical_pl = f"https://www.youtube.com/playlist?list={list_id}"
             return URLAnalysisResult(
-                True, "playlist", cleaned, "Playlist detectada via link curto.", video_id=short_id, playlist_id=list_id
+                True, "playlist", canonical_pl, "Playlist detectada via link curto.", video_id=short_id, playlist_id=list_id
             )
         return URLAnalysisResult(
-            True, "video", cleaned, "Vídeo único detectado.", video_id=short_id
+            True, "video", f"https://www.youtube.com/watch?v={short_id}", "Vídeo único detectado.", video_id=short_id
         )
 
     # /playlist?list=...
     if path.startswith("/playlist"):
         if list_id and re.match(r"^[A-Za-z0-9_-]{2,64}$", list_id):
+            canonical_pl = f"https://www.youtube.com/playlist?list={list_id}"
             return URLAnalysisResult(
-                True, "playlist", cleaned, "Playlist completa detectada.", playlist_id=list_id
+                True, "playlist", canonical_pl, "Playlist completa detectada.", playlist_id=list_id
             )
         return URLAnalysisResult(False, "invalid", "", "ID de playlist ausente ou malformado.")
 
     # /watch?v=... (com ou sem list=...)
     if path.startswith("/watch"):
         if list_id and not v_id:
+            canonical_pl = f"https://www.youtube.com/playlist?list={list_id}"
             return URLAnalysisResult(
-                True, "playlist", cleaned, "Playlist detectada.", playlist_id=list_id
+                True, "playlist", canonical_pl, "Playlist detectada.", playlist_id=list_id
             )
         if v_id and re.match(r"^[A-Za-z0-9_-]{6,20}$", v_id):
-            # Se tiver list= (exceto mixes de rádio RD... quando o usuário quer só a faixa, ou se tiver list explícita)
-            if list_id and re.match(r"^[A-Za-z0-9_-]{2,64}$", list_id):
+            # Se tiver list= e NÃO for um Mix de Rádio automático do YouTube (RD... / UL...),
+            # normaliza diretamente para a URL canônica da playlist para que o yt-dlp extraia
+            # APENAS as músicas da playlist e nunca pegue vídeos aleatórios da página!
+            if list_id and re.match(r"^[A-Za-z0-9_-]{2,64}$", list_id) and not list_id.startswith(("RD", "UL")):
+                canonical_pl = f"https://www.youtube.com/playlist?list={list_id}"
                 return URLAnalysisResult(
                     True,
                     "playlist",
-                    cleaned,
-                    "Vídeo pertencente a uma playlist/álbum detectado.",
+                    canonical_pl,
+                    "Playlist / Álbum detectado.",
                     video_id=v_id,
                     playlist_id=list_id,
                 )
             return URLAnalysisResult(
-                True, "video", cleaned, "Vídeo único detectado.", video_id=v_id
+                True, "video", f"https://www.youtube.com/watch?v={v_id}", "Vídeo único detectado.", video_id=v_id
             )
         return URLAnalysisResult(False, "invalid", "", "Parâmetro 'v' do vídeo ausente ou inválido.")
 
@@ -289,19 +296,65 @@ def build_safe_media_path(
     title: str,
     ext: str,
     flat_single: bool = False,
+    origin: str | None = None,
+    genre: str | None = None,
+    folder_template: str = "nacional_artista_album",
+    custom_template: str = "",
+    is_instrumental: bool = False,
+    composer: str = "",
 ) -> Path:
     """
-    Constrói o caminho padronizado de mídia:
-    Artista do Álbum / (Ano) Álbum / 01 - Faixa.ext
-    E garante matematicamente via Path.resolve().is_relative_to() que nenhum
-    Path Traversal escape de `base_dir`.
+    Constrói o caminho padronizado de mídia suportando múltiplos templates seguros:
+    - 'nacional_artista' (Padrão Agrupado por Artista):
+      Nacional (ou Internacional) / Artista / Faixa.ext (instrumentais: Compositor - Faixa.ext)
+    - 'artista':
+      Artista / Faixa.ext (instrumentais: Compositor - Faixa.ext)
+    - 'nacional_artista_album':
+      Nacional (ou Internacional) / Artista do Álbum / (Ano) Álbum / 01 - Faixa.ext
+    - 'nacional_genero_artista_album':
+      Nacional (ou Internacional) / Gênero Musical / Artista do Álbum / (Ano) Álbum / 01 - Faixa.ext
+    - 'genero_artista_album':
+      Gênero Musical / Artista do Álbum / (Ano) Álbum / 01 - Faixa.ext
+    - 'artista_album':
+      Artista do Álbum / (Ano) Álbum / 01 - Faixa.ext
+    - 'custom':
+      Template livre sanitizado segmento a segmento ({origin}/{album_artist}/{album}/{track} - {title})
+    Garante matematicamente via Path.resolve().is_relative_to() que nenhum Path Traversal escape de `base_dir`.
     """
     root = Path(base_dir).resolve()
 
+    safe_origin = sanitize_filename_component(
+        origin if origin in ("Nacional", "Internacional") else (origin or "Internacional"),
+        fallback="Internacional",
+        max_length=30,
+    )
+    safe_genre = sanitize_filename_component(genre or "Rock", fallback="Rock", max_length=50)
     safe_artist = sanitize_filename_component(album_artist, fallback="Artista Desconhecido", max_length=70)
     safe_album = sanitize_filename_component(album, fallback="Singles", max_length=80)
     safe_title = sanitize_filename_component(title, fallback="Faixa", max_length=100)
     safe_ext = re.sub(r"[^a-zA-Z0-9]", "", ext or "mp3").lower() or "mp3"
+
+    folder_artist = safe_artist
+    if is_instrumental and composer and composer.strip():
+        safe_composer = sanitize_filename_component(composer.strip(), fallback=safe_artist, max_length=65)
+        t_low = safe_title.lower()
+        c_low = safe_composer.lower()
+        already_prefixed = (
+            t_low.startswith(c_low + " - ")
+            or t_low.startswith(c_low + " – ")
+            or t_low.startswith(c_low + ": ")
+        )
+        if not already_prefixed:
+            last_name = safe_composer.split()[-1].strip(",.").lower()
+            if len(last_name) >= 4 and any(t_low.startswith(last_name + sep) for sep in (" - ", " – ", ": ")):
+                already_prefixed = True
+        if not already_prefixed:
+            safe_title = sanitize_filename_component(
+                f"{safe_composer} - {safe_title}",
+                fallback=safe_title,
+                max_length=120,
+            )
+        folder_artist = safe_composer
 
     year_str = str(year).strip()[:4] if year else ""
     if year_str and re.match(r"^\d{4}$", year_str):
@@ -310,16 +363,51 @@ def build_safe_media_path(
         album_folder = safe_album
 
     album_folder = sanitize_filename_component(album_folder, fallback="Singles", max_length=90)
+    track_str = f"{int(track_number):02d}" if (track_number is not None and int(track_number) > 0) else ""
 
-    if track_number is not None and track_number > 0:
-        file_name = f"{int(track_number):02d} - {safe_title}.{safe_ext}"
+    if folder_template in ("nacional_artista", "artista"):
+        file_name = sanitize_filename_component(f"{safe_title}.{safe_ext}", fallback=f"Faixa.{safe_ext}", max_length=130)
+    elif track_str:
+        file_name = sanitize_filename_component(f"{track_str} - {safe_title}.{safe_ext}", fallback=f"01 - Faixa.{safe_ext}", max_length=130)
     else:
-        file_name = f"{safe_title}.{safe_ext}"
-
-    file_name = sanitize_filename_component(file_name, fallback=f"01 - Faixa.{safe_ext}", max_length=130)
+        file_name = sanitize_filename_component(f"{safe_title}.{safe_ext}", fallback=f"Faixa.{safe_ext}", max_length=130)
 
     if flat_single:
         candidate = (root / file_name).resolve()
+    elif folder_template == "nacional_artista":
+        candidate = (root / safe_origin / folder_artist / file_name).resolve()
+    elif folder_template == "artista":
+        candidate = (root / folder_artist / file_name).resolve()
+    elif folder_template == "nacional_artista_album" or (origin and folder_template == "artista_album"):
+        candidate = (root / safe_origin / safe_artist / album_folder / file_name).resolve()
+    elif folder_template == "nacional_genero_artista_album":
+        candidate = (root / safe_origin / safe_genre / safe_artist / album_folder / file_name).resolve()
+    elif folder_template == "genero_artista_album":
+        candidate = (root / safe_genre / safe_artist / album_folder / file_name).resolve()
+    elif folder_template == "genero_ano_album":
+        year_album_artist = sanitize_filename_component(f"{album_folder} - {safe_artist}", fallback=album_folder, max_length=110)
+        candidate = (root / safe_origin / safe_genre / year_album_artist / file_name).resolve()
+    elif folder_template == "custom" and custom_template.strip():
+        tokens = {
+            "{origin}": safe_origin,
+            "{genre}": safe_genre,
+            "{album_artist}": folder_artist,
+            "{artist}": folder_artist,
+            "{year}": year_str or "0000",
+            "{album}": album_folder,
+            "{track}": track_str or "01",
+            "{title}": safe_title,
+        }
+        raw_rel = custom_template.replace("\\", "/").strip("/")
+        parts = [p for p in raw_rel.split("/") if p.strip()]
+        built_segments: list[str] = []
+        for idx_p, seg in enumerate(parts):
+            for tk_k, tk_v in tokens.items():
+                seg = seg.replace(tk_k, tk_v)
+            if idx_p == len(parts) - 1 and not seg.lower().endswith(f".{safe_ext}"):
+                seg = f"{seg}.{safe_ext}"
+            built_segments.append(sanitize_filename_component(seg, fallback="Pasta", max_length=120))
+        candidate = root.joinpath(*built_segments).resolve() if built_segments else (root / file_name).resolve()
     else:
         candidate = (root / safe_artist / album_folder / file_name).resolve()
 
@@ -375,12 +463,68 @@ def process_and_crop_cover_art(raw_bytes: bytes, target_size: int = 800) -> byte
                 )
 
             out_buf = BytesIO()
-            square_img.save(out_buf, format="JPEG", quality=92, optimize=True)
+            square_img.save(
+                out_buf,
+                format="JPEG",
+                quality=92,
+                optimize=True,
+                progressive=False,
+                subsampling=0,
+            )
             return out_buf.getvalue()
     except SecurityError:
         raise
     except Exception as exc:
         raise SecurityError(f"Imagem de capa malformada ou corrompida: {exc}") from exc
+
+
+def get_default_music_library_dir() -> Path:
+    """
+    Retorna a pasta padrão da biblioteca musical dentro da pasta 'Músicas' nativa do usuário
+    (ex: C:\\Users\\<Usuario>\\Music\\CentralDeMusica no Windows).
+    """
+    music_root = Path.home() / "Music"
+    if os.name == "nt":
+        try:
+            import winreg
+
+            with winreg.OpenKey(
+                winreg.HKEY_CURRENT_USER,
+                r"Software\Microsoft\Windows\CurrentVersion\Explorer\User Shell Folders",
+            ) as key:
+                raw_val, _ = winreg.QueryValueEx(key, "My Music")
+                if raw_val:
+                    expanded = Path(os.path.expandvars(str(raw_val)))
+                    if str(expanded).strip():
+                        music_root = expanded
+        except Exception:
+            pass
+    return (music_root / "CentralDeMusica").resolve()
+
+
+def validate_proxy_url(proxy_url: str) -> str:
+    """
+    Valida estritamente URLs de proxy (HTTP/HTTPS/SOCKS5), bloqueando caracteres de controle,
+    flags de linha de comando e formatos malformados. Retorna string vazia se `proxy_url` for vazio.
+    """
+    raw = (proxy_url or "").strip()
+    if not raw:
+        return ""
+    if any(ord(c) < 32 or ord(c) == 127 for c in raw) or raw.startswith("-"):
+        raise SecurityError("URL de proxy contém caracteres inválidos.")
+    parsed = urlparse(raw)
+    if parsed.scheme.lower() not in ("http", "https", "socks5", "socks5h"):
+        raise SecurityError("Esquema de proxy não suportado. Use http://, https:// ou socks5://.")
+    host = (parsed.hostname or "").strip()
+    if not host:
+        raise SecurityError("Host do proxy ausente.")
+    try:
+        port = parsed.port
+        if port is not None and not (1 <= port <= 65535):
+            raise SecurityError("Porta do proxy fora do intervalo válido (1-65535).")
+    except ValueError as exc:
+        raise SecurityError("Porta do proxy inválida.") from exc
+    return raw
 
 
 def classify_extraction_error(error_message: str) -> str:
@@ -392,21 +536,21 @@ def classify_extraction_error(error_message: str) -> str:
     msg_lower = (error_message or "").lower()
 
     if "drm" in msg_lower or "widevine" in msg_lower or "encrypted" in msg_lower:
-        return "🔒 Conteúdo protegido por DRM (Widevine/PlayReady). O download não é permitido."
+        return "Conteúdo protegido por DRM (Widevine/PlayReady). O download não é permitido."
     if "429" in msg_lower or "too many requests" in msg_lower or "rate limit" in msg_lower:
-        return "⏳ Limite de requisições atingido (HTTP 429 - Rate Limit). O sistema aplicará pausa automática."
+        return "Limite de requisições atingido (HTTP 429 - Rate Limit). O sistema aplicará pausa automática."
     if "private video" in msg_lower or "vídeo privado" in msg_lower:
-        return "🔐 Este vídeo é privado e não pode ser acessado."
+        return "Este vídeo é privado e não pode ser acessado."
     if "sign in to confirm your age" in msg_lower or "age-restricted" in msg_lower:
-        return "🔞 Conteúdo com restrição de idade (requer autenticação)."
+        return "Conteúdo com restrição de idade (requer autenticação)."
     if "not available in your country" in msg_lower or "geo" in msg_lower:
-        return "🌍 Conteúdo bloqueado geograficamente na sua região."
+        return "Conteúdo bloqueado geograficamente na sua região."
     if "video unavailable" in msg_lower or "has been removed" in msg_lower:
-        return "⚠️ Vídeo indisponível ou removido pelo autor."
+        return "Vídeo indisponível ou removido pelo autor."
     if "members-only" in msg_lower or "join this channel" in msg_lower:
-        return "⭐ Conteúdo exclusivo para membros pagos do canal."
+        return "Conteúdo exclusivo para membros pagos do canal."
 
-    return f"❌ Erro ao processar mídia: {error_message[:180]}"
+    return f"Erro ao processar mídia: {error_message[:180]}"
 
 
 class RateLimiter:
