@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0F1F18" id="meta-theme-color" />
+  <meta name="theme-color" content="#DCDAD5" id="meta-theme-color" />
   <meta name="application-name" content="Central Studio" />
   <meta name="robots" content="index, follow" />
   <meta name="description" content="Central Studio — Baixe músicas e playlists, organize sua biblioteca por artista e álbum e complete capas 1:1 e letras sincronizadas automaticamente." />
@@ -11,7 +11,6 @@
   <meta property="og:title" content="Central Studio — Música, Vídeo & Curadoria Inteligente" />
   <meta property="og:description" content="Gestão inteligente de acervo musical com capas 1:1, gêneros padronizados, letras .LRC e organização automática em Músicas\CentralDeMusica." />
   <title>Central Studio — Música, Vídeo &amp; Curadoria</title>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,12 +18,17 @@
   <div class="app-shell">
     <div class="sidebar-backdrop hidden" id="sidebar-backdrop" data-action="close-mobile-nav"></div>
 
-    <!-- SIDEBAR TRANSLÚCIDA ESCURA (ESTILO DESKTOP HI-FI) -->
+    <!-- SIDEBAR TRANSLÚCIDA ESCURA (ESTILO DESKTOP HI-FI / IMAGE 9) -->
     <aside class="sidebar" id="app-sidebar" aria-label="Navegação principal">
       <div class="brand-header">
+        <div class="window-dots" aria-hidden="true">
+          <span class="w-dot red"></span>
+          <span class="w-dot amber"></span>
+          <span class="w-dot green"></span>
+        </div>
         <div class="brand-identity">
           <div class="brand-mark" aria-hidden="true">
-            <img src="assets/favicon.svg" alt="" class="brand-mark-img" />
+            <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
           </div>
           <div class="brand-copy">
             <span class="brand-title">Central Studio</span>
@@ -36,30 +40,25 @@
         </button>
       </div>
 
-      <div class="nav-group-label">Biblioteca</div>
+      <div class="nav-group-label">Library</div>
       <nav class="nav-list" aria-label="Seções do aplicativo">
-        <button type="button" class="nav-btn active" data-action="switch-view" data-view="home" data-tooltip="Início &amp; Fila" title="Início &amp; Fila (Alt+1)" aria-current="page">
+        <button type="button" class="nav-btn active" data-action="switch-view" data-view="home" aria-current="page">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span class="nav-label">Início &amp; Fila</span>
-          <span class="nav-count live hidden" id="nav-queue-count">0</span>
-          <kbd class="nav-kbd-hint" aria-hidden="true">1</kbd>
+          <span>Início &amp; Fila</span>
         </button>
-        <button type="button" class="nav-btn" data-action="switch-view" data-view="library" data-tooltip="Biblioteca" title="Biblioteca (Alt+2)">
+        <button type="button" class="nav-btn" data-action="switch-view" data-view="library">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span class="nav-label">Biblioteca</span>
+          <span>Minha Biblioteca</span>
           <span class="nav-count" id="nav-lib-count">0</span>
-          <kbd class="nav-kbd-hint" aria-hidden="true">2</kbd>
         </button>
-        <button type="button" class="nav-btn" data-action="switch-view" data-view="manager" data-tooltip="Curadoria" title="Curadoria (Alt+3)">
+        <button type="button" class="nav-btn" data-action="switch-view" data-view="manager">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-          <span class="nav-label">Curadoria</span>
+          <span>Curadoria &amp; Álbuns</span>
           <span class="nav-count warn hidden" id="nav-mgr-badge">0</span>
-          <kbd class="nav-kbd-hint" aria-hidden="true">3</kbd>
         </button>
-        <button type="button" class="nav-btn" data-action="switch-view" data-view="settings" data-tooltip="Ajustes &amp; DSP" title="Ajustes &amp; DSP (Alt+4)">
+        <button type="button" class="nav-btn" data-action="switch-view" data-view="settings">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span class="nav-label">Ajustes &amp; DSP</span>
-          <kbd class="nav-kbd-hint" aria-hidden="true">4</kbd>
+          <span>Ajustes &amp; DSP</span>
         </button>
       </nav>
 
@@ -67,7 +66,7 @@
 
       <!-- SELETOR RÁPIDO DE MODO E QUALIDADE -->
       <div class="sidebar-format-box">
-        <div class="nav-group-label" style="padding:0 0 2px 0;">Formato de Saída</div>
+        <div class="nav-group-label" style="padding:0 0 2px 0;">Master Format</div>
         <div class="segmented" id="sidebar-mode-seg" role="group" aria-label="Modo de download">
           <button type="button" class="seg-btn active" data-action="set-download-mode" data-mode="musica">Música</button>
           <button type="button" class="seg-btn" data-action="set-download-mode" data-mode="video">Vídeo</button>
@@ -96,37 +95,19 @@
       <!-- BARRA SUPERIOR EDITORIAL (ESTILO SAVIOM / IMAGE 9) -->
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="ghost-icon-btn mobile-menu-btn" id="btn-mobile-menu" data-action="toggle-mobile-nav" title="Recolher ou expandir menu lateral (Ctrl+B)" aria-label="Recolher ou expandir menu de navegação" aria-expanded="true" aria-controls="app-sidebar">
+          <button type="button" class="ghost-icon-btn mobile-menu-btn" id="btn-mobile-menu" data-action="toggle-mobile-nav" aria-label="Abrir menu de navegação" aria-expanded="false" aria-controls="app-sidebar">
             <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
           </button>
-          <div class="nav-history-group" aria-label="Histórico de navegação">
-            <button type="button" class="ghost-icon-btn nav-hist-btn" id="btn-nav-back" data-action="nav-back" title="Voltar (Alt+←)" aria-label="Voltar na navegação" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="15 18 9 12 15 6"/></svg>
-            </button>
-            <button type="button" class="ghost-icon-btn nav-hist-btn" id="btn-nav-forward" data-action="nav-forward" title="Avançar (Alt+→)" aria-label="Avançar na navegação" disabled>
-              <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="9 18 15 12 9 6"/></svg>
-            </button>
-          </div>
-          <button type="button" class="topbar-brand-mark" data-action="switch-view" data-view="home" title="Ir para Início &amp; Fila">
-            <span class="topbar-brand-dot" aria-hidden="true"></span><span>CS</span>
-          </button>
-          <span class="topbar-breadcrumb-sep" aria-hidden="true">/</span>
-          <h1 class="topbar-heading"><button type="button" class="topbar-crumb-btn" id="topbar-title" data-action="breadcrumb-parent">Início &amp; Fila</button></h1>
-          <span class="topbar-breadcrumb-sep hidden" id="topbar-sub-sep" aria-hidden="true">/</span>
-          <span class="topbar-subcrumb hidden" id="topbar-subcrumb"></span>
+          <span class="topbar-brand-mark">S/M</span>
+          <span class="topbar-breadcrumb-sep">/</span>
+          <h1 id="topbar-title">Baixar &amp; Organizar Mídia</h1>
           <span class="status-pill" id="topbar-badge">PRONTO</span>
         </div>
         <div class="topbar-right">
-          <button type="button" class="topbar-clip-pill hidden" id="topbar-clip-pill" data-action="toggle-clipboard-watch" title="Monitorar Ctrl+C ativo — clique para pausar">
-            <span class="clip-dot" aria-hidden="true"></span><span>Ctrl+C</span>
-          </button>
           <button type="button" class="cmd-trigger" data-action="open-cmd-palette" title="Paleta de Comandos Rápida (Ctrl+K)" aria-label="Abrir paleta de comandos rápida (Ctrl+K)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <span>Buscar ação ou música...</span>
+            <span>Buscar ação ou atalho...</span>
             <kbd>Ctrl K</kbd>
-          </button>
-          <button type="button" class="ghost-icon-btn" id="btn-quick-theme" data-action="cycle-theme" title="Alternar tema visual" aria-label="Alternar tema visual">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
           </button>
           <button type="button" class="ghost-icon-btn" data-action="open-library-folder" title="Abrir Pasta da Biblioteca no Explorer" aria-label="Abrir pasta da biblioteca no Explorer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
@@ -221,13 +202,13 @@
               </button>
             </div>
             <div class="home-stage-meta">
-              <span class="muted-sm" id="home-stage-hint">CAPA 1:1 · LETRA .LRC · ÁUDIO HI-FI</span>
+              <span class="muted-sm" id="home-stage-hint">FIRST PRESSING · 1:1 ARTWORK · LRC SYNC</span>
             </div>
           </div>
 
-          <!-- PALCO EDITORIAL + VINIL COM LUVA TRANSLÚCIDA -->
+          <!-- PALCO EDITORIAL SAVIOM + TOY 2 FROSTED VELLUM VINYL (REFERÊNCIAS 3, 4, 7 e 8) -->
           <div class="empty-hero" id="home-empty-state">
-            <!-- COLUNA ESQUERDA: VINIL MEIO-CORTE COM ARCO ORBITAL E LUVA TRANSLÚCIDA -->
+            <!-- COLUNA ESQUERDA: VINIL MEIO-CORTE COM ARCO ORBITAL E LUVA TRANSLÚCIDA VELLUM -->
             <div class="saviom-vinyl-showcase" aria-hidden="true">
               <div class="saviom-orbit-ring">
                 <span class="saviom-orbit-dot"></span>
@@ -239,7 +220,7 @@
                     <span></span><span></span><span></span><span></span><span></span>
                   </div>
                 </div>
-                <div class="saviom-vinyl-track-tag">01. CENTRAL STUDIO</div>
+                <div class="saviom-vinyl-track-tag">01. FIRST PRESSING</div>
               </div>
               <div class="vellum-frosted-sleeve">
                 <div class="vellum-top-row">
@@ -248,16 +229,16 @@
                 </div>
                 <div class="vellum-watermark">STUDIO</div>
                 <div class="vellum-specs-box">
-                  <span>CURADORIA // HI-FI STUDIO</span>
-                  <span>FORMATO: FLAC / 320 KBPS</span>
-                  <span>CAPA: 1000×1000 1:1</span>
-                  <span>VOLUME: -14.0 LUFS</span>
+                  <span>DATA // HI-FI CURATION</span>
+                  <span>FORMAT: FLAC / 320 KBPS</span>
+                  <span>ARTWORK: 1000×1000 1:1</span>
+                  <span>LOUDNESS: -14.0 LUFS</span>
                 </div>
                 <div class="vellum-bottom-line"></div>
               </div>
             </div>
 
-            <!-- COLUNA DIREITA: TIPOGRAFIA MONUMENTAL + ATALHOS EDITORIAIS DE AÇÕES -->
+            <!-- COLUNA DIREITA: TIPOGRAFIA MONUMENTAL SAVIOM + TRACKLIST EDITORIAL DE AÇÕES -->
             <div class="saviom-editorial-col">
               <div class="saviom-headline-block">
                 <h2 class="saviom-giant-title">CENTRAL<br/>STUDIO</h2>
@@ -265,7 +246,7 @@
               </div>
 
               <div class="saviom-tracklist-section">
-                <div class="saviom-section-kicker">ATALHOS &amp; CAPTURA</div>
+                <div class="saviom-section-kicker">WORKFLOWS &amp; CAPTURA</div>
                 <div class="bento-quick-grid">
                   <button type="button" class="quick-tile" data-action="paste-omnibox">
                     <span class="saviom-track-idx">01</span>
@@ -322,7 +303,7 @@
                 </div>
               </div>
               <div class="hero-meta">
-                <div class="hero-meta-kicker">EM PREPARAÇÃO · CAPA 1:1</div>
+                <div class="hero-meta-kicker">NOW MASTERING · FIRST PRESSING</div>
                 <h2 id="preview-title">Título</h2>
                 <p id="preview-subtitle">Subtítulo</p>
                 <div class="dest-pill" id="preview-sample-path">Destino: Artista / Faixa.mp3</div>
@@ -616,17 +597,15 @@
                 </select>
               </div>
               <div class="form-row">
-                <label for="cfg-theme">Tema Visual</label>
+                <label for="cfg-theme">Identidade Visual (Referências Awwwards)</label>
                 <select id="cfg-theme" class="modern-select">
-                  <option value="alabaster">Estúdio Esmeralda (Claro &amp; Porcelana)</option>
-                  <option value="crystal">Obsidiana Noturna (Escuro &amp; Menta)</option>
-                  <option value="editorial">Porcelana Editorial (Suave &amp; Grafite)</option>
+                  <option value="alabaster">Saviom &amp; Vellum Vinyl (Galeria Clara, Carvão &amp; Carmesim)</option>
+                  <option value="crystal">Chemodanov Studio (Obsidiana Profunda &amp; Onda Acústica)</option>
+                  <option value="editorial">Brambles Minimal (Porcelana Suave &amp; Grafite)</option>
                 </select>
               </div>
-              <div class="form-row toolbar-actions" style="margin-top:14px;">
+              <div class="form-row" style="margin-top:14px;">
                 <button type="button" class="btn btn-subtle btn-sm" data-action="open-system-diagnostics">Verificar Saúde do Sistema (FFmpeg / Banco / Rede)</button>
-                <button type="button" class="btn btn-soft btn-sm" data-action="export-diagnostics-bundle">Exportar Diagnóstico (.zip)</button>
-                <button type="button" class="btn btn-subtle btn-sm" data-action="check-updates">Verificar Atualizações</button>
               </div>
             </div>
 
@@ -677,10 +656,6 @@
           </div>
         </section>
       </main>
-      <button type="button" class="scroll-top-btn hidden" id="btn-scroll-top" data-action="scroll-to-top" title="Voltar ao topo" aria-label="Voltar ao topo">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
-        <span>Topo</span>
-      </button>
     </div>
 
     <!-- DRAWER DESLIZANTE DE METADADOS SOB DEMANDA (FILA & ARQUIVO DA BIBLIOTECA) -->
@@ -824,10 +799,9 @@
     <audio id="html5-audio" crossorigin="anonymous"></audio>
     <div class="dock-player">
       <div class="dock-now-playing">
-        <div class="dock-art-badge" id="dock-art-badge" role="button" tabindex="0" data-action="jump-to-playing-track" title="Mostrar faixa atual na Biblioteca" aria-label="Ir para a faixa atual na Biblioteca">
-          <div class="dock-vinyl-disc" aria-hidden="true"></div>
-          <img id="dock-art-img" class="dock-art-img hidden" alt="" />
-          <svg class="dock-art-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+        <div class="dock-art-badge" id="dock-art-badge" aria-hidden="true">
+          <div class="dock-vinyl-disc"></div>
+          <svg class="dock-art-icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
         </div>
         <div class="dock-track-meta" role="button" tabindex="0" data-action="toggle-dock-lyrics" title="Clique para abrir o palco de letras sincronizadas (.LRC)">
           <div class="dock-title-row">
@@ -838,17 +812,9 @@
         </div>
       </div>
 
-      <div class="dock-transport-group" role="group" aria-label="Controles de reprodução">
-        <button type="button" class="dock-step-btn" id="dock-prev-btn" data-action="play-prev-track" title="Faixa anterior" aria-label="Faixa anterior">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
-        </button>
-        <button type="button" class="play-circle-btn" id="dock-play-btn" data-action="toggle-audio-play" title="Reproduzir ou pausar" aria-label="Reproduzir ou pausar música">
-          <svg id="dock-play-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
-        </button>
-        <button type="button" class="dock-step-btn" id="dock-next-btn" data-action="play-next-track" title="Próxima faixa" aria-label="Próxima faixa">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-        </button>
-      </div>
+      <button type="button" class="play-circle-btn" id="dock-play-btn" data-action="toggle-audio-play" title="Reproduzir ou pausar" aria-label="Reproduzir ou pausar música">
+        <svg id="dock-play-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
+      </button>
 
       <div class="dock-wave-stage">
         <div class="dock-waveform-wrap">
@@ -898,7 +864,6 @@
     <button type="button" class="mobile-nav-item active" data-action="switch-view" data-view="home" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <span>Início</span>
-      <span class="mob-nav-badge live hidden" id="mob-queue-count">0</span>
     </button>
     <button type="button" class="mobile-nav-item" data-action="switch-view" data-view="library">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
@@ -907,7 +872,7 @@
     </button>
     <button type="button" class="mobile-nav-item" data-action="switch-view" data-view="manager">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-      <span>Curadoria</span>
+      <span>Gestão</span>
       <span class="mob-nav-badge warn hidden" id="mob-mgr-badge">0</span>
     </button>
     <button type="button" class="mobile-nav-item" data-action="switch-view" data-view="settings">
@@ -919,13 +884,8 @@
   <!-- PALETA DE COMANDOS (CTRL + K) -->
   <div class="modal-overlay hidden" id="cmd-modal" role="dialog" aria-modal="true" aria-label="Paleta de comandos rápidos">
     <div class="cmd-palette-box">
-      <input type="search" enterkeyhint="search" id="cmd-search-input" aria-label="Buscar comando ou música" placeholder="Digite um comando, ação ou nome da faixa..." />
+      <input type="search" enterkeyhint="search" id="cmd-search-input" aria-label="Buscar comando" placeholder="Digite um comando ou ação rápida..." />
       <div class="cmd-list" id="cmd-list"></div>
-      <div class="cmd-footer" aria-hidden="true">
-        <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
-        <span><kbd>↵</kbd> executar</span>
-        <span><kbd>Esc</kbd> fechar</span>
-      </div>
     </div>
   </div>
 
@@ -961,10 +921,6 @@
   <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
 
   <script src="a11y.js"></script>
-  <script src="modules/constants.js"></script>
-  <script src="modules/audio-engine.js"></script>
-  <script src="modules/modals.js"></script>
-  <script src="modules/manager-view.js"></script>
   <script src="app.js"></script>
 </body>
 </html>
