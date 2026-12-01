@@ -1,64 +1,5 @@
-/* Central Studio — Frontend Controller & WebAudio DSP Engine (CSP-Safe) */
-
-const ICONS = {
-  retry: `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>`,
-  play: `<svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="6 4 20 12 6 20 6 4" fill="currentColor" stroke="none"/></svg>`,
-  folder: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>`,
-  edit: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>`,
-  check: `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>`,
-  alert: `<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="10"/><line x1="12" y1="8" x2="12" y2="12"/><line x1="12" y1="16" x2="12.01" y2="16"/></svg>`,
-  trash: `<svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>`,
-  close: `<svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>`,
-  music: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/></svg>`,
-  tag: `<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L2 12V2h10l8.59 8.59a2 2 0 0 1 0 2.82z"/><line x1="7" y1="7" x2="7.01" y2="7"/></svg>`,
-};
-
-const QUALITY_OPTIONS = {
-  musica: [
-    "MP3 320 kbps (Alta Fidelidade)",
-    "MP3 192 kbps (Equilibrado)",
-    "FLAC Lossless (Qualidade Estúdio)",
-    "M4A / AAC 256 kbps (Padrão Apple)",
-    "OPUS 160 kbps (Alta Eficiência)",
-  ],
-  video: [
-    "MP4 Melhor Resolução (4K / 1080p)",
-    "MP4 Full HD (1080p)",
-    "MP4 HD (720p)",
-    "MP4 Compacto (480p)",
-  ],
-};
-
-const DSP_SWITCH_DEFS = [
-  ["auto_watch_external_files", "Detectar e aplicar tags em CDs e arquivos colados na biblioteca", false],
-  ["auto_clean_title", "Limpar títulos poluídos ('Official Video', '4K', feat.)", false],
-  ["auto_lyrics_lrclib", "Baixar letras sincronizadas (.LRC) automaticamente via LRCLIB", false],
-  ["auto_catalog_tags", "Completar ficha e capa 1000x1000 oficial (Deezer / iTunes / MusicBrainz)", false],
-  ["measure_lufs", "Medir volume real EBU R128 (ReplayGain / LUFS) via FFmpeg", true],
-  ["detect_bpm_key", "Estimar ritmo (BPM) e Tom Harmônico (Camelot Wheel)", true],
-  ["trim_silence", "Cortar silêncio inicial/final + entrada suave (Fade-In)", true],
-  ["active_loudnorm", "Aplicar normalização física -14 LUFS direto no áudio", true],
-  ["write_plex_assets", "Gerar cover.jpg, folder.jpg e album.nfo (Plex / Jellyfin / Kodi)", true],
-  ["split_chapters", "Dividir álbuns ou shows longos com capítulos em faixas separadas", true],
-  ["generate_cue", "Gerar arquivo .CUE (Gapless) quando não dividir capítulos", true],
-  ["sponsorblock", "Pular intros e conversas não-musicais (SponsorBlock)", true],
-  ["skip_history_duplicates", "Desmarcar faixas que já existem no histórico SQLite", false],
-  ["export_m3u8", "Exportar playlist .M3U8 ao concluir listas ou álbuns", false],
-  ["download_subtitles", "Baixar legendas .SRT no modo Vídeo (MP4)", false],
-];
-
-const COMMANDS = [
-  { label: "Ir para Início & Fila", shortcut: "Alt+1", run: () => App.switchView("home") },
-  { label: "Abrir Minha Biblioteca Musical", shortcut: "Alt+2", run: () => App.switchView("library") },
-  { label: "Abrir Gestão da Biblioteca (Novos, Versões & Álbuns)", shortcut: "Alt+3", run: () => App.switchView("manager") },
-  { label: "Montar Álbum Personalizado / Unificar Músicas do Artista", shortcut: "Álbum", run: () => { App.switchView("manager"); App.switchManagerTab("builder"); } },
-  { label: "Escanear Novos & Soltos na Pasta CentralDeMusica", shortcut: "Scan", run: () => { App.switchView("manager"); App.switchManagerTab("inbox"); App.scanStagingInbox(true); } },
-  { label: "Colar Link da Área de Transferência e Analisar", shortcut: "Ctrl+V", run: () => App.pasteToOmnibox() },
-  { label: "Importar e Organizar Pasta de CD do PC", shortcut: "CD", run: () => App.pickCdFolder() },
-  { label: "Analisar Duplicatas, Regravações & Parcerias", shortcut: "Versões", run: () => App.openDeduplicatorModal() },
-  { label: "Verificar Saúde do Sistema (FFmpeg / Banco / Rede)", shortcut: "Diag", run: () => App.openSystemDiagnostics() },
-  { label: "Verificar Integridade Criptográfica SHA-256", shortcut: "SHA256", run: () => App.verifyIntegrity() },
-];
+/* Central Studio — Frontend Controller Principal (CSP-Safe) */
+/* Constantes, Áudio WebAudio e Modais carregados de ui/modules/*.js */
 
 const App = {
   state: null,
@@ -101,6 +42,7 @@ const App = {
   _pollInFlight: false,
   _pollTimer: null,
   _lastApiErrorToastTs: 0,
+  _tiltRafId: null,
 
   async api(method, ...args) {
     if (window.pywebview && window.pywebview.api && window.pywebview.api[method]) {
@@ -124,6 +66,7 @@ const App = {
     this.buildSettingsCheckboxes();
     this.bindStaticControls();
     this.bindDelegatedEvents();
+    this.bindCoverTilt3D();
     if (window.StudioA11y) {
       window.StudioA11y.bindTablistKeyboard(document);
     }
@@ -180,7 +123,7 @@ const App = {
     }
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@500;600;700;800&display=optional";
+    link.href = "https://fonts.googleapis.com/css2?family=DM+Sans:ital,opsz,wght@0,9..40,400..700;1,9..40,400..700&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=optional";
     document.head.appendChild(link);
   },
 
@@ -206,6 +149,65 @@ const App = {
     }
     this._actionScopes.get(scope).add(id);
     return id;
+  },
+
+  bindCoverTilt3D() {
+    let activeBox = null;
+    let pendingX = 0;
+    let pendingY = 0;
+
+    const updateTiltFrame = () => {
+      this._tiltRafId = null;
+      if (!activeBox) return;
+      const rect = activeBox.getBoundingClientRect();
+      if (!rect.width || !rect.height) return;
+      const normX = Math.max(-0.5, Math.min(0.5, (pendingX - rect.left) / rect.width - 0.5));
+      const normY = Math.max(-0.5, Math.min(0.5, (pendingY - rect.top) / rect.height - 0.5));
+      const rotX = (-normY * 22).toFixed(2);
+      const rotY = (normX * 22).toFixed(2);
+      const glareX = ((normX + 0.5) * 100).toFixed(1);
+      const glareY = ((normY + 0.5) * 100).toFixed(1);
+
+      activeBox.classList.add("is-tilting");
+      activeBox.style.setProperty("--tilt-rx", `${rotX}deg`);
+      activeBox.style.setProperty("--tilt-ry", `${rotY}deg`);
+      activeBox.style.setProperty("--glare-x", `${glareX}%`);
+      activeBox.style.setProperty("--glare-y", `${glareY}%`);
+      activeBox.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale3d(1.05, 1.05, 1) rotateZ(1deg)`;
+    };
+
+    const resetBoxTilt = (box) => {
+      if (!box) return;
+      box.classList.remove("is-tilting");
+      box.style.setProperty("--tilt-rx", "0deg");
+      box.style.setProperty("--tilt-ry", "0deg");
+      box.style.removeProperty("transform");
+    };
+
+    document.addEventListener(
+      "pointermove",
+      (e) => {
+        if (e.pointerType === "touch") return;
+        const box = e.target.closest(".cover-box");
+        if (!box) {
+          if (activeBox) {
+            resetBoxTilt(activeBox);
+            activeBox = null;
+          }
+          return;
+        }
+        if (activeBox && activeBox !== box) {
+          resetBoxTilt(activeBox);
+        }
+        activeBox = box;
+        pendingX = e.clientX;
+        pendingY = e.clientY;
+        if (this._tiltRafId === null) {
+          this._tiltRafId = requestAnimationFrame(updateTiltFrame);
+        }
+      },
+      { passive: true }
+    );
   },
 
   buildSettingsCheckboxes() {
@@ -291,6 +293,13 @@ const App = {
     document.getElementById("dock-vol").addEventListener("input", (e) => this.setVolume(e.target.value));
     document.getElementById("cmd-search-input").addEventListener("input", (e) => this.filterCommands(e.target.value));
 
+    ["low", "mid", "air"].forEach((band) => {
+      const slider = document.getElementById(`eq-${band}-slider`);
+      if (slider) {
+        slider.addEventListener("input", (e) => this.setEqBand(band, parseFloat(e.target.value)));
+      }
+    });
+
     const previewCoverBox = document.querySelector("#hero-preview-card .cover-box");
     if (previewCoverBox) {
       previewCoverBox.addEventListener("contextmenu", (e) => {
@@ -373,6 +382,10 @@ const App = {
 
     switch (action) {
       case "switch-view": this.switchView(target.dataset.view); break;
+      case "toggle-dock-lyrics": this.toggleDockLyrics(); break;
+      case "toggle-dock-eq": this.toggleDockEq(); break;
+      case "apply-eq-preset": this.applyEqPreset(target.dataset.preset); break;
+      case "seek-lyric-line": this.seekLyricLine(parseFloat(target.dataset.timeMs || "0")); break;
       case "toggle-mobile-nav": this.toggleMobileNav(); break;
       case "close-mobile-nav": this.toggleMobileNav(false); break;
       case "set-download-mode": this.setDownloadMode(target.dataset.mode); break;
@@ -446,6 +459,8 @@ const App = {
       case "pick-download-folder": this.pickDownloadFolder(); break;
       case "pick-cookies-file": this.pickCookiesFile(); break;
       case "open-system-diagnostics": this.openSystemDiagnostics(); break;
+      case "export-diagnostics-bundle": this.exportDiagnosticsBundle(); break;
+      case "check-updates": this.checkForUpdates(); break;
       case "toggle-audio-play": this.toggleAudioPlay(); break;
       case "pause-resume-queue": this.pauseResumeQueue(); break;
       case "cancel-queue": this.cancelQueue(); break;
@@ -523,8 +538,8 @@ const App = {
     document.documentElement.setAttribute("data-theme", activeTheme);
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) {
-      const themeColors = { alabaster: "#F7F8FB", crystal: "#F8F5F0", editorial: "#F3F7F6" };
-      metaTheme.setAttribute("content", themeColors[activeTheme] || "#F7F8FB");
+      const themeColors = { alabaster: "#0F1F18", crystal: "#0A1410", editorial: "#13261E" };
+      metaTheme.setAttribute("content", themeColors[activeTheme] || "#0F1F18");
     }
     const libCnt = snap.library_count || 0;
     document.getElementById("nav-lib-count").textContent = libCnt;
@@ -1073,6 +1088,7 @@ const App = {
           </div>`;
         })
         .join("");
+      this.animateQueueRowsEntrance(container);
       return;
     }
 
@@ -1111,6 +1127,18 @@ const App = {
         </div>`;
       })
       .join("");
+    this.animateQueueRowsEntrance(container);
+  },
+
+  animateQueueRowsEntrance(container) {
+    if (!container) return;
+    const rows = container.querySelectorAll(".queue-row");
+    if (!rows.length) return;
+    requestAnimationFrame(() => {
+      requestAnimationFrame(() => {
+        rows.forEach((row) => row.classList.add("is-visible"));
+      });
+    });
   },
 
   async retryQueueItem(itemId) {
@@ -2436,6 +2464,7 @@ const App = {
         </div>`;
       })
       .join("");
+    this.animateQueueRowsEntrance(box);
   },
 
   async fixSelectedCurationItems() {
@@ -2505,7 +2534,16 @@ const App = {
     const logsHtml = logs.length
       ? `<pre class="code-textarea" style="height:140px;overflow:auto;margin-top:12px;">${this.esc(logs.join("\n"))}</pre>`
       : "";
-    this.openInspectorModal("Saúde & Diagnóstico do Sistema", `${checksHtml}${logsHtml}`);
+    const actionsHtml = `<div style="margin-top:12px;display:flex;justify-content:flex-end;"><button type="button" class="btn btn-soft btn-sm" data-action="export-diagnostics-bundle">Exportar Diagnóstico (.zip)</button></div>`;
+    this.openInspectorModal("Saúde & Diagnóstico do Sistema", `${checksHtml}${logsHtml}${actionsHtml}`);
+  },
+
+  async exportDiagnosticsBundle() {
+    this.showToast("Gerando pacote de diagnóstico (.zip)...", "info");
+    const res = await this.api("export_diagnostics_bundle");
+    if (!res || !res.ok) {
+      this.showToast((res && res.error) || "Falha ao exportar pacote de diagnóstico.", "error");
+    }
   },
 
   openDeduplicatorModal() {
@@ -2516,226 +2554,17 @@ const App = {
   async exportCatalog() { await this.api("export_catalog"); },
   async verifyIntegrity() { await this.api("verify_integrity"); },
 
-  // --- MOTOR WEBAUDIO (IDLE-SAFE SPECTRUM) ---
-  setupAudioEngine() {
-    const audio = document.getElementById("html5-audio");
-    audio.volume = 0.88;
-
-    audio.addEventListener("timeupdate", () => {
-      const dur = audio.duration || 0;
-      const cur = audio.currentTime || 0;
-      if (dur > 0) {
-        document.getElementById("dock-seek").value = Math.round((cur / dur) * 1000);
-        document.getElementById("dock-time-lbl").textContent = `${this.fmtSec(cur)} / ${this.fmtSec(dur)}`;
-      }
-      this.updateSyncedLyrics(cur * 1000);
-    });
-
-    audio.addEventListener("play", () => this.startSpectrumLoop());
-    audio.addEventListener("pause", () => this.stopSpectrumLoop());
-    audio.addEventListener("ended", () => {
-      this.setPlayIcon(false);
-      this.stopSpectrumLoop();
-    });
-  },
-
-  ensureAudioGraph() {
-    if (this.audioCtx) return;
-    const AudioContextCls = window.AudioContext || window.webkitAudioContext;
-    if (!AudioContextCls) return;
-
-    this.audioCtx = new AudioContextCls();
-    const audioEl = document.getElementById("html5-audio");
-    const source = this.audioCtx.createMediaElementSource(audioEl);
-
-    this.analyser = this.audioCtx.createAnalyser();
-    this.analyser.fftSize = 128;
-
-    source.connect(this.analyser);
-    this.analyser.connect(this.audioCtx.destination);
-  },
-
-  startSpectrumLoop() {
-    if (!this.analyser || this.spectrumRafId !== null) return;
-    const miniCanvas = document.getElementById("dock-mini-spectrum");
-    if (!miniCanvas) return;
-    const mCtx = miniCanvas.getContext("2d");
-    const data = new Uint8Array(this.analyser.frequencyBinCount);
-
-    const draw = () => {
-      const audio = document.getElementById("html5-audio");
-      if (!audio || audio.paused || audio.ended) {
-        this.spectrumRafId = null;
-        return;
-      }
-      this.spectrumRafId = requestAnimationFrame(draw);
-      this.analyser.getByteFrequencyData(data);
-      const accent = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim() || "#4F46E5";
-
-      mCtx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
-      const bars = 16;
-      const bw = miniCanvas.width / bars;
-      for (let i = 0; i < bars; i++) {
-        const v = data[i * 2] / 255.0;
-        const h = Math.max(2, v * (miniCanvas.height - 4));
-        mCtx.fillStyle = accent;
-        mCtx.fillRect(i * bw + 1, miniCanvas.height - h, bw - 2, h);
-      }
-    };
-    this.spectrumRafId = requestAnimationFrame(draw);
-  },
-
-  stopSpectrumLoop() {
-    if (this.spectrumRafId !== null) {
-      cancelAnimationFrame(this.spectrumRafId);
-      this.spectrumRafId = null;
+  async checkForUpdates() {
+    this.showToast("Consultando último release no GitHub...", "info");
+    const res = await this.api("check_for_updates");
+    if (!res) return;
+    if (res.ok && res.update_available) {
+      const notes = res.release_notes ? `<pre class="code-textarea" style="height:120px;overflow:auto;margin-top:8px;">${this.esc(res.release_notes)}</pre>` : "";
+      this.openInspectorModal(
+        `Atualização Disponível — v${res.latest_version}`,
+        `<p>Versão instalada: <strong>v${this.esc(res.current_version)}</strong> → Nova versão: <strong>v${this.esc(res.latest_version)}</strong></p>${notes}<p class="muted-sm" style="margin-top:10px;">Acesse: <code>${this.esc(res.release_url)}</code></p>`
+      );
     }
-    const miniCanvas = document.getElementById("dock-mini-spectrum");
-    if (miniCanvas) {
-      const mCtx = miniCanvas.getContext("2d");
-      mCtx.clearRect(0, 0, miniCanvas.width, miniCanvas.height);
-    }
-  },
-
-  async playTrack(filePath, title, artist) {
-    const res = await this.api("prepare_stream", filePath);
-    if (!res || !res.ok) {
-      this.showToast((res && res.error) || "Não foi possível abrir o stream.", "error");
-      return;
-    }
-
-    this.ensureAudioGraph();
-    if (this.audioCtx && this.audioCtx.state === "suspended") {
-      await this.audioCtx.resume();
-    }
-
-    const audio = document.getElementById("html5-audio");
-    audio.src = res.stream_url;
-    this.currentPlayingPath = filePath;
-    await audio.play();
-    this.setPlayIcon(true);
-
-    const label = artist ? `${artist} — ${title}` : title;
-    document.getElementById("dock-track-title").textContent = label;
-
-    this.syncedLyrics = res.synced_lyrics || [];
-    this.plainLyrics = res.plain_lyrics || [];
-    this.renderLyricsStage();
-  },
-
-  toggleAudioPlay() {
-    const audio = document.getElementById("html5-audio");
-    if (!audio.src) {
-      this.switchView("library");
-      return;
-    }
-    if (audio.paused) {
-      if (this.audioCtx && this.audioCtx.state === "suspended") this.audioCtx.resume();
-      audio.play();
-      this.setPlayIcon(true);
-    } else {
-      audio.pause();
-      this.setPlayIcon(false);
-    }
-  },
-
-  setPlayIcon(playing) {
-    const svg = document.getElementById("dock-play-svg");
-    svg.innerHTML = playing
-      ? `<rect x="6" y="4" width="4" height="16" fill="currentColor"/><rect x="14" y="4" width="4" height="16" fill="currentColor"/>`
-      : `<polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/>`;
-  },
-
-  seekAudio(val) {
-    const audio = document.getElementById("html5-audio");
-    if (audio.duration > 0) audio.currentTime = (parseFloat(val) / 1000.0) * audio.duration;
-  },
-
-  setVolume(val) {
-    document.getElementById("html5-audio").volume = parseFloat(val) / 100.0;
-  },
-
-  renderLyricsStage() {
-    if (this.syncedLyrics.length > 0) {
-      document.getElementById("dock-lyric-line").textContent = this.syncedLyrics[0].text;
-    } else if (this.plainLyrics.length > 0) {
-      document.getElementById("dock-lyric-line").textContent = this.plainLyrics[0];
-    } else {
-      document.getElementById("dock-lyric-line").textContent = "Reproduzindo áudio de alta fidelidade";
-    }
-  },
-
-  updateSyncedLyrics(posMs) {
-    if (!this.syncedLyrics.length) return;
-    let activeIdx = -1;
-    for (let i = 0; i < this.syncedLyrics.length; i++) {
-      if (posMs >= this.syncedLyrics[i].time_ms) activeIdx = i;
-      else break;
-    }
-    if (activeIdx >= 0) {
-      const lineTxt = this.syncedLyrics[activeIdx].text;
-      document.getElementById("dock-lyric-line").textContent = lineTxt;
-    }
-  },
-
-  // --- PALETA DE COMANDOS (CTRL+K) & MODAIS ---
-  openCommandPalette() {
-    const modal = document.getElementById("cmd-modal");
-    modal.classList.remove("hidden");
-    const inp = document.getElementById("cmd-search-input");
-    inp.value = "";
-    this.filterCommands("");
-    if (window.StudioA11y) window.StudioA11y.trapFocus(modal);
-    inp.focus();
-  },
-
-  filterCommands(q) {
-    const term = (q || "").toLowerCase();
-    const matches = COMMANDS.filter((c) => c.label.toLowerCase().includes(term));
-    document.getElementById("cmd-list").innerHTML = matches
-      .map(
-        (c) => `
-      <div class="cmd-item" role="button" tabindex="0" data-action="exec-command" data-cmd-idx="${COMMANDS.indexOf(c)}">
-        <span>${this.esc(c.label)}</span>
-        <kbd>${this.esc(c.shortcut)}</kbd>
-      </div>`
-      )
-      .join("");
-  },
-
-  execCommand(idx) {
-    this.closeModals();
-    if (COMMANDS[idx]) COMMANDS[idx].run();
-  },
-
-  openInspectorModal(title, bodyHtml) {
-    const modal = document.getElementById("inspector-modal");
-    document.getElementById("inspector-modal-title").textContent = title;
-    document.getElementById("inspector-modal-body").innerHTML = bodyHtml;
-    modal.classList.remove("hidden");
-    if (window.StudioA11y) window.StudioA11y.trapFocus(modal);
-  },
-
-  openConfirmModal(title, message, confirmLabel, onConfirm) {
-    const modal = document.getElementById("confirm-modal");
-    this._confirmCallback = onConfirm;
-    document.getElementById("confirm-modal-title").textContent = title;
-    document.getElementById("confirm-modal-message").textContent = message;
-    document.getElementById("confirm-modal-accept").textContent = confirmLabel || "Confirmar";
-    modal.classList.remove("hidden");
-    if (window.StudioA11y) window.StudioA11y.trapFocus(modal);
-    document.getElementById("confirm-modal-accept").focus();
-  },
-
-  closeModals() {
-    this._confirmCallback = null;
-    const anyOpen = ["cmd-modal", "inspector-modal", "confirm-modal"].some(
-      (id) => !document.getElementById(id).classList.contains("hidden")
-    );
-    document.getElementById("cmd-modal").classList.add("hidden");
-    document.getElementById("inspector-modal").classList.add("hidden");
-    document.getElementById("confirm-modal").classList.add("hidden");
-    if (anyOpen && window.StudioA11y) window.StudioA11y.releaseFocus();
   },
 
   bindShortcuts() {
@@ -2747,6 +2576,8 @@ const App = {
         this.closeModals();
         this.toggleDrawer(false);
         this.toggleMobileNav(false);
+        this.toggleDockLyrics(false);
+        this.toggleDockEq(false);
       } else if ((e.ctrlKey || e.metaKey) && e.key === "Enter") {
         e.preventDefault();
         this.startQueue();
@@ -2760,33 +2591,8 @@ const App = {
       }
     });
   },
-
-  showToast(msg, kind = "info") {
-    const stack = document.getElementById("toast-stack");
-    const el = document.createElement("div");
-    el.className = `toast ${kind}`;
-    el.textContent = msg;
-    stack.appendChild(el);
-    setTimeout(() => {
-      el.style.opacity = "0";
-      setTimeout(() => el.remove(), 220);
-    }, 3600);
-  },
-
-  fmtSec(s) {
-    const sec = Math.max(0, Math.floor(s));
-    const m = Math.floor(sec / 60);
-    const r = sec % 60;
-    return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
-  },
-
-  esc(str) {
-    return String(str || "")
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;")
-      .replace(/"/g, "&quot;");
-  },
 };
+
+Object.assign(App, window.StudioAudioMixin || {}, window.StudioModalsMixin || {});
 
 document.addEventListener("DOMContentLoaded", () => App.init());

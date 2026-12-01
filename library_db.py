@@ -31,6 +31,8 @@ from typing import Any
 
 from security import sanitize_filename_component
 
+SCHEMA_VERSION = 2
+
 
 @dataclass
 class HistoryEntry:
@@ -83,7 +85,47 @@ class MediaHistoryDB:
         conn.execute("PRAGMA synchronous=NORMAL")
         return contextlib.closing(conn)
 
+    def get_schema_version(self) -> int:
+        """Retorna a versão formal do schema SQLite (`PRAGMA user_version`)."""
+        with self._connect() as conn:
+            row = conn.execute("PRAGMA user_version").fetchone()
+            return int(row[0]) if row else 0
+
+    def _backup_before_migration(self, from_version: int) -> Path | None:
+        """Cria backup consistente via SQLite Backup API antes de migrar o schema."""
+        if not self.db_path.is_file() or self.db_path.stat().st_size <= 0:
+            return None
+        backup_dir = self.db_path.parent / "backups"
+        backup_dir.mkdir(parents=True, exist_ok=True)
+        stamp = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S")
+        backup_path = backup_dir / f"library_history_v{from_version}_{stamp}.db"
+        if backup_path.exists():
+            backup_path = backup_dir / f"library_history_v{from_version}_{stamp}_{os.getpid()}.db"
+        with contextlib.closing(sqlite3.connect(str(self.db_path), timeout=15.0)) as src_conn:
+            with contextlib.closing(sqlite3.connect(str(backup_path), timeout=15.0)) as dst_conn:
+                src_conn.backup(dst_conn)
+        # Mantém no máximo os 5 backups mais recentes para não inflar o disco
+        backups = sorted(backup_dir.glob("library_history_v*.db"), key=lambda p: p.stat().st_mtime, reverse=True)
+        for old in backups[5:]:
+            try:
+                old.unlink()
+            except OSError:
+                pass
+        return backup_path
+
     def _init_schema(self) -> None:
+        with self._connect() as conn:
+            current_version = int(conn.execute("PRAGMA user_version").fetchone()[0])
+            has_existing_table = conn.execute(
+                "SELECT 1 FROM sqlite_master WHERE type='table' AND name='download_history'"
+            ).fetchone() is not None
+
+        if has_existing_table and current_version < SCHEMA_VERSION:
+            try:
+                self._backup_before_migration(current_version)
+            except Exception:
+                pass
+
         with self._connect() as conn:
             conn.execute(
                 """
@@ -176,6 +218,7 @@ class MediaHistoryDB:
                 )
                 """
             )
+            conn.execute(f"PRAGMA user_version = {SCHEMA_VERSION}")
             conn.commit()
 
     def is_already_downloaded(self, video_id: str, isrc: str = "", verify_file_exists: bool = True) -> bool:

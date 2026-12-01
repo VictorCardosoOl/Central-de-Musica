@@ -1,0 +1,43 @@
+[build-system]
+requires = ["setuptools>=68.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "central-de-musica"
+version = "7.0.0"
+description = "Central Studio Pro — Download de áudio/vídeo, curadoria de metadados e organização de biblioteca"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+  "pywebview>=6.0.0",
+  "yt-dlp>=2026.11.23",
+  "pillow>=10.0.0",
+  "numpy>=2.0.0",
+  "imageio-ffmpeg>=0.5.1",
+  "mutagen>=1.47.0",
+]
+
+[project.optional-dependencies]
+dev = [
+  "pyinstaller>=6.0.0",
+  "ruff>=0.8.0",
+  "mypy>=1.11.0",
+]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.ruff]
+line-length = 120
+target-version = "py311"
+extend-exclude = ["build", "dist", ".venv"]
+
+[tool.ruff.lint]
+select = ["E9", "F", "B", "I"]
+ignore = ["B904"]
+
+[tool.mypy]
+python_version = "3.11"
+ignore_missing_imports = true
+warn_unused_ignores = true
+check_untyped_defs = false

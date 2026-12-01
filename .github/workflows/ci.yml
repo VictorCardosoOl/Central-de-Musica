@@ -1,0 +1,46 @@
+name: CI
+
+on:
+  push:
+    branches: [ main ]
+  pull_request:
+    branches: [ main ]
+
+jobs:
+  verify:
+    runs-on: windows-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: "pip"
+
+      - name: Set up Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt ruff
+
+      - name: Lint critical syntax & unused errors (Ruff)
+        run: |
+          ruff check --select E9,F63,F7,F82 .
+
+      - name: Check UI JavaScript syntax
+        run: |
+          node --check ui/a11y.js
+          node --check ui/modules/constants.js
+          node --check ui/modules/audio-engine.js
+          node --check ui/modules/modals.js
+          node --check ui/app.js
+
+      - name: Run full unit test suite
+        run: |
+          python -m unittest discover -s tests -v

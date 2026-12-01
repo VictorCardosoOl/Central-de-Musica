@@ -7,19 +7,31 @@ Módulo de Diagnóstico do Sistema, Telemetria Local e Logs Rotativos Estruturad
 
 from __future__ import annotations
 
+import json
 import logging
 from logging.handlers import RotatingFileHandler
 import os
 from pathlib import Path
+import platform
+import re
 import shutil
 import subprocess
+import sys
 import time
 import urllib.request
+import zipfile
 from dataclasses import asdict, dataclass
+from datetime import datetime, timezone
 from typing import Any
 
 import mutagen
 import yt_dlp
+
+_SRC_DIR = Path(__file__).resolve().parent / "src"
+if str(_SRC_DIR) not in sys.path:
+    sys.path.insert(0, str(_SRC_DIR))
+
+from central_musica.version import APP_VERSION  # noqa: E402
 
 
 def _setup_studio_logger() -> tuple[logging.Logger, Path]:
@@ -51,8 +63,26 @@ def log_event(level: str, message: str) -> None:
         STUDIO_LOGGER.error(message)
     elif lvl == "WARNING":
         STUDIO_LOGGER.warning(message)
+    elif lvl == "DEBUG":
+        STUDIO_LOGGER.debug(message)
     else:
         STUDIO_LOGGER.info(message)
+
+
+def sanitize_diagnostic_text(text: str) -> str:
+    """Mascara diretórios pessoais, credenciais de proxy e tokens antes de exportar diagnósticos."""
+    if not text:
+        return ""
+    out = str(text)
+    home_str = str(Path.home())
+    for candidate in {home_str, home_str.replace("\\", "/"), home_str.replace("/", "\\")}:
+        if candidate:
+            out = re.sub(re.escape(candidate), "<USER_HOME>", out, flags=re.IGNORECASE)
+    out = re.sub(r"[A-Za-z]:\\Users\\[^\\/\s\"']+", r"C:\\Users\\<REDACTED>", out, flags=re.IGNORECASE)
+    out = re.sub(r"[A-Za-z]:/Users/[^\\/\s\"']+", "C:/Users/<REDACTED>", out, flags=re.IGNORECASE)
+    out = re.sub(r"((?:https?|socks5h?)://)[^:@/\s]+:[^@/\s]+@", r"\1<REDACTED>@", out, flags=re.IGNORECASE)
+    out = re.sub(r"([?&]token=)[^&\s\"']+", r"\1<REDACTED>", out, flags=re.IGNORECASE)
+    return out
 
 
 def read_recent_logs(max_lines: int = 80) -> list[str]:
@@ -162,3 +192,65 @@ def run_system_diagnostics(
         "checks": [asdict(c) for c in checks],
         "recent_logs": read_recent_logs(60),
     }
+
+
+def _sanitize_nested(value: Any) -> Any:
+    if isinstance(value, str):
+        return sanitize_diagnostic_text(value)
+    if isinstance(value, Path):
+        return sanitize_diagnostic_text(str(value))
+    if isinstance(value, list):
+        return [_sanitize_nested(v) for v in value]
+    if isinstance(value, dict):
+        return {str(k): _sanitize_nested(v) for k, v in value.items()}
+    return value
+
+
+def export_diagnostic_bundle(
+    output_dir: str | Path,
+    ffmpeg_path: str | None,
+    library_dir: str | Path,
+    db_path: str | Path,
+    schema_version: int = 0,
+    extra_info: dict[str, Any] | None = None,
+) -> Path:
+    """Gera pacote `.zip` com relatório técnico e logs mascarados sem caminhos pessoais ou tokens."""
+    out_root = Path(output_dir).resolve()
+    out_root.mkdir(parents=True, exist_ok=True)
+
+    diag = run_system_diagnostics(
+        ffmpeg_path=ffmpeg_path,
+        library_dir=library_dir,
+        db_path=db_path,
+        check_network=False,
+    )
+    sanitized_checks = [
+        {
+            "name": c.get("name", ""),
+            "status": c.get("status", ""),
+            "detail": sanitize_diagnostic_text(str(c.get("detail", ""))),
+        }
+        for c in diag.get("checks", [])
+    ]
+    report = {
+        "app_version": APP_VERSION,
+        "generated_at": datetime.now(timezone.utc).isoformat(),
+        "platform": platform.platform(),
+        "python_version": sys.version.split()[0],
+        "frozen": bool(getattr(sys, "frozen", False)),
+        "schema_version": int(schema_version),
+        "healthy": bool(diag.get("healthy", False)),
+        "checks": sanitized_checks,
+        "extra_info": _sanitize_nested(extra_info or {}),
+    }
+
+    sanitized_logs = [sanitize_diagnostic_text(line) for line in read_recent_logs(400)]
+    stamp = datetime.now().strftime("%Y%m%d_%H%M%S")
+    zip_path = out_root / f"central_studio_diagnostico_{stamp}.zip"
+    if zip_path.exists():
+        zip_path = out_root / f"central_studio_diagnostico_{stamp}_{os.getpid()}.zip"
+
+    with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED) as zf:
+        zf.writestr("system_report.json", json.dumps(report, ensure_ascii=False, indent=2))
+        zf.writestr("recent_logs.txt", "\n".join(sanitized_logs))
+    return zip_path

@@ -1,0 +1,27 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Central Studio">
+  <defs>
+    <radialGradient id="cs-bg" cx="30%" cy="26%" r="78%">
+      <stop offset="0%" stop-color="#17382A" />
+      <stop offset="55%" stop-color="#0F231B" />
+      <stop offset="100%" stop-color="#0B1A14" />
+    </radialGradient>
+    <linearGradient id="cs-em" x1="25%" y1="20%" x2="80%" y2="85%">
+      <stop offset="0%" stop-color="#34D399" />
+      <stop offset="100%" stop-color="#0D9668" />
+    </linearGradient>
+  </defs>
+  <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#cs-bg)" stroke="#6EE7B7" stroke-opacity="0.34" stroke-width="1.5" />
+  <circle cx="32" cy="32" r="22" fill="#08120E" stroke="#34D399" stroke-opacity="0.28" stroke-width="1" />
+  <circle cx="32" cy="32" r="19" fill="none" stroke="#34D399" stroke-opacity="0.18" stroke-width="0.9" />
+  <circle cx="32" cy="32" r="15.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="0.8" />
+  <path d="M18 19 A18 18 0 0 1 28 14.5" fill="none" stroke="#A7F3D0" stroke-opacity="0.24" stroke-width="1.8" stroke-linecap="round" />
+  <path d="M46 45 A18 18 0 0 1 36 49.5" fill="none" stroke="#A7F3D0" stroke-opacity="0.22" stroke-width="1.8" stroke-linecap="round" />
+  <circle cx="32" cy="32" r="10.8" fill="#10B981" fill-opacity="0.18" />
+  <circle cx="32" cy="32" r="8.8" fill="url(#cs-em)" />
+  <circle cx="32" cy="32" r="6.4" fill="none" stroke="#A7F3D0" stroke-opacity="0.86" stroke-width="0.9" />
+  <circle cx="32" cy="32" r="2.5" fill="#0B1913" stroke="#ECFDF5" stroke-opacity="0.7" stroke-width="0.7" />
+  <path d="M49.5 16 L46.5 29 L40 36.8" fill="none" stroke="#ECFDF5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
+  <line x1="41.4" y1="35.1" x2="39.2" y2="37.8" stroke="#6EE7B7" stroke-width="2.8" stroke-linecap="round" />
+  <circle cx="49.5" cy="16" r="3.6" fill="#143025" stroke="#6EE7B7" stroke-width="1.1" />
+  <circle cx="49.5" cy="16" r="1.5" fill="#ECFDF5" />
+</svg>

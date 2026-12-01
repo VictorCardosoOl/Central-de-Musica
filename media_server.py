@@ -118,12 +118,17 @@ class LocalStudioMediaServer:
                     return
 
                 mime, _ = mimetypes.guess_type(str(candidate))
-                if candidate.suffix == ".js":
+                suf = candidate.suffix.lower()
+                if suf == ".js":
                     mime = "application/javascript; charset=utf-8"
-                elif candidate.suffix == ".css":
+                elif suf == ".css":
                     mime = "text/css; charset=utf-8"
-                elif candidate.suffix == ".html":
+                elif suf == ".html":
                     mime = "text/html; charset=utf-8"
+                elif suf == ".svg":
+                    mime = "image/svg+xml"
+                elif suf == ".ico":
+                    mime = "image/x-icon"
 
                 data = candidate.read_bytes()
                 self.send_response(HTTPStatus.OK)

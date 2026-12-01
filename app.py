@@ -15,8 +15,10 @@ from dataclasses import asdict
 import os
 from pathlib import Path
 import subprocess
+import sys
 import threading
 import time
+import traceback
 
 if os.name == "nt":
     _ORIG_POPEN = subprocess.Popen
@@ -35,7 +37,7 @@ if os.name == "nt":
     except Exception:
         pass
 
-from diagnostics import log_event
+from diagnostics import STUDIO_LOG_PATH, log_event
 from library_organizer import (
     INBOX_FOLDER_NAME,
     apply_staging_proposal,
@@ -49,6 +51,10 @@ from studio_backend import (
     StudioDesktopAPI,
     get_ffmpeg_path,
     get_resource_base_dir,
+)
+from central_musica.window_chrome import (
+    apply_windows_titlebar_and_icon,
+    set_windows_app_user_model_id,
 )
 
 
@@ -208,38 +214,175 @@ def _start_background_daemons(core: StudioCoreController, stop_evt: threading.Ev
     threading.Thread(target=_external_organizer_watcher_loop, daemon=True).start()
 
 
+class SingleInstanceGuard:
+    """Garante instância única no Windows via `CreateMutexW` sem disputar SQLite ou portas."""
+
+    def __init__(self, mutex_name: str = "Local\\CentralDeMusica_Studio_SingleInstance"):
+        self.mutex_name = mutex_name
+        self._handle: int | None = None
+
+    def acquire(self) -> bool:
+        if os.name != "nt":
+            return True
+        import ctypes
+        from ctypes import wintypes
+
+        kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+        kernel32.CreateMutexW.argtypes = [wintypes.LPVOID, wintypes.BOOL, wintypes.LPCWSTR]
+        kernel32.CreateMutexW.restype = wintypes.HANDLE
+        kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+        kernel32.CloseHandle.restype = wintypes.BOOL
+
+        handle = kernel32.CreateMutexW(None, False, self.mutex_name)
+        err = ctypes.get_last_error()
+        if not handle:
+            return True
+        if err == 183:  # ERROR_ALREADY_EXISTS
+            kernel32.CloseHandle(handle)
+            return False
+        self._handle = int(handle)
+        return True
+
+    def release(self) -> None:
+        if os.name != "nt" or not self._handle:
+            self._handle = None
+            return
+        try:
+            import ctypes
+            from ctypes import wintypes
+
+            kernel32 = ctypes.windll.kernel32
+            kernel32.CloseHandle.argtypes = [wintypes.HANDLE]
+            kernel32.CloseHandle(self._handle)
+        except Exception:
+            pass
+        finally:
+            self._handle = None
+
+
+def _focus_existing_window(title_prefix: str = "Central Studio") -> bool:
+    """Traz a janela existente para frente quando outra instância é aberta."""
+    if os.name != "nt":
+        return False
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        user32 = ctypes.windll.user32
+        found = {"matched": False}
+        enum_proc = ctypes.WINFUNCTYPE(wintypes.BOOL, wintypes.HWND, wintypes.LPARAM)
+
+        def _cb(hwnd, _lparam):
+            if not user32.IsWindowVisible(hwnd):
+                return True
+            length = user32.GetWindowTextLengthW(hwnd)
+            if length <= 0:
+                return True
+            buf = ctypes.create_unicode_buffer(length + 1)
+            user32.GetWindowTextW(hwnd, buf, length + 1)
+            if buf.value.startswith(title_prefix):
+                user32.ShowWindow(hwnd, 9)  # SW_RESTORE
+                user32.SetForegroundWindow(hwnd)
+                found["matched"] = True
+                return False
+            return True
+
+        user32.EnumWindows(enum_proc(_cb), 0)
+        return found["matched"]
+    except Exception:
+        return False
+
+
+def install_global_crash_hooks(show_dialog: bool = True) -> None:
+    """Registra hooks globais para gravar traceback em log e alertar usuário em modo `--windowed`."""
+
+    def _report_fatal(context: str, exc_type, exc_value, exc_tb) -> None:
+        if exc_type is KeyboardInterrupt:
+            sys.__excepthook__(exc_type, exc_value, exc_tb)
+            return
+        tb_txt = "".join(traceback.format_exception(exc_type, exc_value, exc_tb))
+        log_event("ERROR", f"Erro fatal ({context}):\n{tb_txt}")
+        if show_dialog and os.name == "nt":
+            try:
+                import ctypes
+
+                msg = (
+                    "O Central Studio encontrou um erro inesperado e precisou registrar o diagnóstico.\n\n"
+                    f"Detalhes gravados em:\n{STUDIO_LOG_PATH}"
+                )
+                ctypes.windll.user32.MessageBoxW(None, msg, "Central Studio Pro — Erro Crítico", 0x10)
+            except Exception:
+                pass
+
+    def _sys_hook(exc_type, exc_value, exc_tb) -> None:
+        _report_fatal("main", exc_type, exc_value, exc_tb)
+
+    def _thread_hook(args) -> None:
+        t_name = getattr(args.thread, "name", "worker") if getattr(args, "thread", None) else "worker"
+        _report_fatal(f"thread:{t_name}", args.exc_type, args.exc_value, args.exc_traceback)
+
+    sys.excepthook = _sys_hook
+    threading.excepthook = _thread_hook
+
+
 def main() -> None:
     import webview
 
-    ui_dir = get_resource_base_dir() / "ui"
-    server = LocalStudioMediaServer(ui_dir=ui_dir)
-    entry_url = server.start()
+    install_global_crash_hooks(show_dialog=True)
+    set_windows_app_user_model_id()
+    guard = SingleInstanceGuard()
+    if not guard.acquire():
+        log_event("INFO", "Segunda instância detectada; focando janela existente.")
+        _focus_existing_window("Central Studio")
+        return
 
-    core = StudioCoreController(media_server=server)
-    api = StudioDesktopAPI(core)
-    stop_evt = threading.Event()
-    _start_background_daemons(core, stop_evt)
+    try:
+        base_dir = get_resource_base_dir()
+        ui_dir = base_dir / "ui"
+        ico_path = base_dir / "assets" / "central_studio.ico"
+        server = LocalStudioMediaServer(ui_dir=ui_dir)
+        entry_url = server.start()
 
-    window = webview.create_window(
-        title="Central Studio Pro — Música, Vídeo & Gestão de Biblioteca",
-        url=entry_url,
-        js_api=api,
-        width=1300,
-        height=860,
-        min_size=(360, 640),
-        background_color="#F7F8FB",
-        text_select=False,
-    )
-    api.attach_window(window)
+        core = StudioCoreController(media_server=server)
+        api = StudioDesktopAPI(core)
+        stop_evt = threading.Event()
+        _start_background_daemons(core, stop_evt)
 
-    def _on_closed() -> None:
-        stop_evt.set()
-        core.cancel_queue()
-        core.settings_mgr.save(core.settings)
-        server.shutdown()
+        window = webview.create_window(
+            title="Central Studio — Vinyl & Hi-Fi Archive",
+            url=entry_url,
+            js_api=api,
+            width=1300,
+            height=860,
+            min_size=(360, 640),
+            background_color="#0F1F18",
+            text_select=False,
+        )
+        api.attach_window(window)
 
-    window.events.closed += _on_closed
-    webview.start(debug=False)
+        def _apply_chrome() -> None:
+            theme_key = str(core.settings.get("theme_palette") or "alabaster")
+            apply_windows_titlebar_and_icon(
+                theme_key=theme_key,
+                icon_path=ico_path if ico_path.is_file() else None,
+            )
+
+        def _on_shown_or_loaded() -> None:
+            _apply_chrome()
+            threading.Timer(0.18, _apply_chrome).start()
+
+        def _on_closed() -> None:
+            stop_evt.set()
+            core.cancel_queue()
+            core.settings_mgr.save(core.settings)
+            server.shutdown()
+
+        window.events.shown += _on_shown_or_loaded
+        window.events.loaded += _on_shown_or_loaded
+        window.events.closed += _on_closed
+        webview.start(debug=False)
+    finally:
+        guard.release()
 
 
 if __name__ == "__main__":
