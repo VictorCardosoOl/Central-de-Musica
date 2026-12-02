@@ -1,187 +1,203 @@
-/* Central Studio — Paleta de Comandos, Modais, Toasts e Utilitários de Formatação */
+/* Central Studio — Modais, Toasts & Paleta de Comandos Rápida (Ctrl+K) */
 
-(function () {
-  "use strict";
+window.StudioModalsMixin = {
+  _cmdFilteredList: [],
+  _cmdActiveIdx: 0,
 
-  window.StudioModalsMixin = {
-    _cmdEntries: [],
-    _cmdActiveIdx: 0,
+  esc(val) {
+    if (val === null || val === undefined) return "";
+    return String(val)
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;")
+      .replace(/"/g, "&quot;")
+      .replace(/'/g, "&#39;");
+  },
 
-    openCommandPalette() {
-      const modal = document.getElementById("cmd-modal");
-      modal.classList.remove("hidden");
-      const inp = document.getElementById("cmd-search-input");
-      inp.value = "";
-      this._cmdActiveIdx = 0;
-      this.filterCommands("");
-      if (window.StudioA11y) window.StudioA11y.trapFocus(modal);
-      inp.focus();
-    },
+  showToast(message, kind = "info") {
+    if (!message) return;
+    const stack = document.getElementById("toast-stack");
+    if (!stack) return;
+    const toast = document.createElement("div");
+    toast.className = `toast ${kind === "error" || kind === "warning" ? "error" : ""}`;
+    toast.textContent = message;
+    stack.appendChild(toast);
+    setTimeout(() => {
+      toast.style.opacity = "0";
+      toast.style.transition = "opacity 220ms ease";
+      setTimeout(() => toast.remove(), 240);
+    }, 3600);
+  },
 
-    filterCommands(q) {
-      const term = (q || "").trim().toLowerCase();
-      const cmdMatches = COMMANDS.filter((c) => {
-        if (!term) return true;
-        return (
-          c.label.toLowerCase().includes(term) ||
-          (c.group || "").toLowerCase().includes(term) ||
-          (c.shortcut || "").toLowerCase().includes(term)
-        );
-      });
+  openInspectorModal(title, htmlBody) {
+    const modal = document.getElementById("inspector-modal");
+    const titleEl = document.getElementById("inspector-modal-title");
+    const bodyEl = document.getElementById("inspector-modal-body");
+    if (!modal || !titleEl || !bodyEl) return;
+    titleEl.textContent = title || "Inspeção";
+    bodyEl.innerHTML = htmlBody || "";
+    modal.classList.remove("hidden");
+    if (window.StudioA11y) {
+      window.StudioA11y.trapFocus(modal);
+    }
+  },
 
-      const trackMatches = [];
-      if (term.length >= 1 && Array.isArray(this.libraryCache) && this.libraryCache.length > 0) {
-        for (const t of this.libraryCache) {
-          const hay = `${t.title || ""} ${t.artist || ""} ${t.album || ""}`.toLowerCase();
-          if (hay.includes(term)) {
-            trackMatches.push(t);
-            if (trackMatches.length >= 6) break;
-          }
-        }
-      }
+  openConfirmModal(title, message, acceptLabel, onAccept) {
+    const modal = document.getElementById("confirm-modal");
+    const titleEl = document.getElementById("confirm-modal-title");
+    const msgEl = document.getElementById("confirm-modal-message");
+    const btnEl = document.getElementById("confirm-modal-accept");
+    if (!modal || !titleEl || !msgEl || !btnEl) return;
+    titleEl.textContent = title || "Confirmar ação";
+    msgEl.textContent = message || "";
+    btnEl.textContent = acceptLabel || "Confirmar";
+    this._confirmCallback = onAccept;
+    modal.classList.remove("hidden");
+    if (window.StudioA11y) {
+      window.StudioA11y.trapFocus(modal);
+    }
+  },
 
-      this._cmdEntries = [];
-      const sections = new Map();
-      cmdMatches.forEach((c) => {
-        const g = c.group || "Comandos";
-        if (!sections.has(g)) sections.set(g, []);
-        sections.get(g).push({
-          type: "cmd",
-          label: c.label,
-          sub: "",
-          shortcut: c.shortcut,
-          run: c.run,
-        });
-      });
+  closeModals() {
+    ["cmd-modal", "inspector-modal", "confirm-modal"].forEach((id) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.add("hidden");
+    });
+    this._confirmCallback = null;
+    if (window.StudioA11y) {
+      window.StudioA11y.releaseFocus();
+    }
+  },
 
-      if (trackMatches.length > 0) {
-        sections.set(
-          "Minha Biblioteca",
-          trackMatches.map((t) => ({
-            type: "track",
-            label: t.title || "Sem título",
-            sub: [t.artist, t.album].filter(Boolean).join(" • "),
-            shortcut: "Tocar",
-            track: t,
-          }))
-        );
-      }
+  getBaseCommands() {
+    return [
+      {
+        title: "Ir para Início & Fila de Downloads",
+        sub: "Navegação • Analisar links e acompanhar downloads",
+        kbd: "Alt+1",
+        run: () => this.switchView("home"),
+      },
+      {
+        title: "Ir para Minha Biblioteca Musical",
+        sub: "Navegação • Ver acervo, capas 1:1 e ouvir faixas",
+        kbd: "Alt+2",
+        run: () => this.switchView("library"),
+      },
+      {
+        title: "Ir para Curadoria & Montador de Álbuns",
+        sub: "Navegação • Novos arquivos, duplicatas e saúde do acervo",
+        kbd: "Alt+3",
+        run: () => this.switchView("manager"),
+      },
+      {
+        title: "Ir para Ajustes & Engenharia DSP",
+        sub: "Navegação • Pastas, tema visual e masterização LUFS",
+        kbd: "Alt+4",
+        run: () => this.switchView("settings"),
+      },
+      {
+        title: "Alternar Tema Visual (Esmeralda / Obsidiana / Editorial)",
+        sub: "Aparência • Muda a paleta do estúdio instantaneamente",
+        kbd: "Tema",
+        run: () => this.cycleTheme(),
+      },
+      {
+        title: "Abrir Equalizador Paramétrico de 3 Bandas (Low / Mid / Air)",
+        sub: "Áudio DSP • Filtros Biquad em tempo real no player",
+        kbd: "EQ",
+        run: () => this.toggleDockEq(true),
+      },
+      {
+        title: "Abrir Palco de Letras Sincronizadas (.LRC)",
+        sub: "Player • Acompanhar letra com karaokê seek",
+        kbd: "LRC",
+        run: () => this.toggleDockLyrics(true),
+      },
+      {
+        title: "Sincronizar Biblioteca com o Disco",
+        sub: "Biblioteca • Indexar novos arquivos e limpar ausentes",
+        kbd: "Sync",
+        run: () => {
+          this.switchView("library");
+          this.syncLibraryNow();
+        },
+      },
+      {
+        title: "Verificar Saúde & Diagnóstico do Sistema",
+        sub: "Sistema • Checar FFmpeg, yt-dlp, SQLite e rede",
+        kbd: "Diag",
+        run: () => this.openSystemDiagnostics(),
+      },
+    ];
+  },
 
-      const listEl = document.getElementById("cmd-list");
-      if (!sections.size) {
-        this._cmdActiveIdx = -1;
-        listEl.innerHTML = `<p class="cmd-empty">Nenhum comando ou faixa encontrado para "${this.esc(q)}".</p>`;
-        return;
-      }
+  openCommandPalette() {
+    const modal = document.getElementById("cmd-modal");
+    const inp = document.getElementById("cmd-search-input");
+    if (!modal || !inp) return;
+    modal.classList.remove("hidden");
+    inp.value = "";
+    this.filterCommands("");
+    if (window.StudioA11y) {
+      window.StudioA11y.trapFocus(modal);
+    }
+    setTimeout(() => inp.focus(), 20);
+  },
 
-      let html = "";
-      let flatIdx = 0;
-      sections.forEach((items, groupName) => {
-        html += `<div class="cmd-group-label">${this.esc(groupName)}</div>`;
-        items.forEach((entry) => {
-          const idx = flatIdx++;
-          this._cmdEntries.push(entry);
-          const subHtml = entry.sub ? `<span class="cmd-item-sub">${this.esc(entry.sub)}</span>` : "";
-          html += `
-          <div class="cmd-item${idx === 0 ? " is-selected" : ""}" role="button" tabindex="0" data-action="exec-command" data-cmd-idx="${idx}">
-            <div class="cmd-item-copy">
-              <span>${this.esc(entry.label)}</span>
-              ${subHtml}
-            </div>
-            <kbd>${this.esc(entry.shortcut)}</kbd>
-          </div>`;
-        });
-      });
+  filterCommands(query) {
+    const q = (query || "").trim().toLowerCase();
+    const base = this.getBaseCommands();
+    const trackCmds = (this.libraryCache || []).slice(0, 40).map((t) => ({
+      title: `Ouvir: ${t.artist} — ${t.title}`,
+      sub: `Biblioteca • ${t.album || "Single"} (${t.format || "MP3"})`,
+      kbd: "Play",
+      run: () => this.playTrack(t.file_path, t.title, t.artist),
+    }));
+    const all = [...base, ...trackCmds];
+    this._cmdFilteredList = q
+      ? all.filter((c) => c.title.toLowerCase().includes(q) || c.sub.toLowerCase().includes(q))
+      : base;
+    this._cmdActiveIdx = 0;
+    this.renderCommandList();
+  },
 
-      this._cmdActiveIdx = 0;
-      listEl.innerHTML = html;
-    },
+  renderCommandList() {
+    const box = document.getElementById("cmd-list");
+    if (!box) return;
+    if (!this._cmdFilteredList.length) {
+      box.innerHTML = `<div class="cmd-empty">Nenhum comando ou faixa encontrada.</div>`;
+      return;
+    }
+    box.innerHTML = this._cmdFilteredList
+      .map(
+        (cmd, idx) => `
+        <button type="button" class="cmd-item ${idx === this._cmdActiveIdx ? "is-selected" : ""}" data-action="exec-command" data-cmd-idx="${idx}">
+          <div class="cmd-item-copy">
+            <span>${this.esc(cmd.title)}</span>
+            <span class="cmd-item-sub">${this.esc(cmd.sub)}</span>
+          </div>
+          <kbd>${this.esc(cmd.kbd)}</kbd>
+        </button>`
+      )
+      .join("");
+  },
 
-    moveCommandSelection(delta) {
-      if (!this._cmdEntries || !this._cmdEntries.length) return;
-      const total = this._cmdEntries.length;
-      const next = ((this._cmdActiveIdx >= 0 ? this._cmdActiveIdx : 0) + delta + total) % total;
-      this._cmdActiveIdx = next;
-      const items = document.querySelectorAll("#cmd-list .cmd-item");
-      items.forEach((el, idx) => {
-        const isSel = idx === next;
-        el.classList.toggle("is-selected", isSel);
-        if (isSel) el.scrollIntoView({ block: "nearest" });
-      });
-    },
+  moveCommandSelection(delta) {
+    if (!this._cmdFilteredList.length) return;
+    this._cmdActiveIdx =
+      (this._cmdActiveIdx + delta + this._cmdFilteredList.length) % this._cmdFilteredList.length;
+    this.renderCommandList();
+  },
 
-    execActiveCommand() {
-      if (!this._cmdEntries || !this._cmdEntries.length) return;
-      const idx = this._cmdActiveIdx >= 0 ? this._cmdActiveIdx : 0;
-      this.execCommand(idx);
-    },
+  execActiveCommand() {
+    this.execCommand(this._cmdActiveIdx);
+  },
 
-    execCommand(idx) {
-      const entry = this._cmdEntries && this._cmdEntries[idx];
-      this.closeModals();
-      if (!entry) return;
-      if (entry.type === "track" && entry.track) {
-        this.playTrack(entry.track.file_path, entry.track.title, entry.track.artist);
-        return;
-      }
-      if (typeof entry.run === "function") entry.run();
-    },
-
-    openInspectorModal(title, bodyHtml) {
-      const modal = document.getElementById("inspector-modal");
-      document.getElementById("inspector-modal-title").textContent = title;
-      document.getElementById("inspector-modal-body").innerHTML = bodyHtml;
-      modal.classList.remove("hidden");
-      if (window.StudioA11y) window.StudioA11y.trapFocus(modal);
-    },
-
-    openConfirmModal(title, message, confirmLabel, onConfirm) {
-      const modal = document.getElementById("confirm-modal");
-      this._confirmCallback = onConfirm;
-      document.getElementById("confirm-modal-title").textContent = title;
-      document.getElementById("confirm-modal-message").textContent = message;
-      document.getElementById("confirm-modal-accept").textContent = confirmLabel || "Confirmar";
-      modal.classList.remove("hidden");
-      if (window.StudioA11y) window.StudioA11y.trapFocus(modal);
-      document.getElementById("confirm-modal-accept").focus();
-    },
-
-    closeModals() {
-      this._confirmCallback = null;
-      const anyOpen = ["cmd-modal", "inspector-modal", "confirm-modal"].some(
-        (id) => !document.getElementById(id).classList.contains("hidden")
-      );
-      document.getElementById("cmd-modal").classList.add("hidden");
-      document.getElementById("inspector-modal").classList.add("hidden");
-      document.getElementById("confirm-modal").classList.add("hidden");
-      if (anyOpen && window.StudioA11y) window.StudioA11y.releaseFocus();
-    },
-
-    showToast(msg, kind = "info") {
-      const stack = document.getElementById("toast-stack");
-      const el = document.createElement("div");
-      el.className = `toast ${kind}`;
-      el.textContent = msg;
-      stack.appendChild(el);
-      setTimeout(() => {
-        el.style.opacity = "0";
-        setTimeout(() => el.remove(), 220);
-      }, 3600);
-    },
-
-    fmtSec(s) {
-      const sec = Math.max(0, Math.floor(s));
-      const m = Math.floor(sec / 60);
-      const r = sec % 60;
-      return `${String(m).padStart(2, "0")}:${String(r).padStart(2, "0")}`;
-    },
-
-    esc(str) {
-      return String(str || "")
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-        .replace(/"/g, "&quot;");
-    },
-  };
-})();
+  execCommand(idx) {
+    const item = this._cmdFilteredList[idx];
+    this.closeModals();
+    if (item && typeof item.run === "function") {
+      item.run();
+    }
+  },
+};

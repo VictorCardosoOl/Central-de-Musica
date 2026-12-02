@@ -1,27 +1,29 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" role="img" aria-label="Central Studio">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
   <defs>
-    <radialGradient id="cs-bg" cx="30%" cy="26%" r="78%">
-      <stop offset="0%" stop-color="#17382A" />
-      <stop offset="55%" stop-color="#0F231B" />
-      <stop offset="100%" stop-color="#0B1A14" />
-    </radialGradient>
-    <linearGradient id="cs-em" x1="25%" y1="20%" x2="80%" y2="85%">
-      <stop offset="0%" stop-color="#34D399" />
-      <stop offset="100%" stop-color="#0D9668" />
+    <linearGradient id="cs-bg" x1="6" y1="4" x2="58" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#14261E"/>
+      <stop offset="100%" stop-color="#0A1410"/>
+    </linearGradient>
+    <linearGradient id="cs-bar" x1="16" y1="14" x2="48" y2="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#A7F3D0"/>
+      <stop offset="55%" stop-color="#10B981"/>
+      <stop offset="100%" stop-color="#0D9668"/>
+    </linearGradient>
+    <linearGradient id="cs-rim" x1="0" y1="0" x2="64" y2="64" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#34D399" stop-opacity="0.45"/>
+      <stop offset="100%" stop-color="#10B981" stop-opacity="0.12"/>
     </linearGradient>
   </defs>
-  <rect x="3" y="3" width="58" height="58" rx="14" fill="url(#cs-bg)" stroke="#6EE7B7" stroke-opacity="0.34" stroke-width="1.5" />
-  <circle cx="32" cy="32" r="22" fill="#08120E" stroke="#34D399" stroke-opacity="0.28" stroke-width="1" />
-  <circle cx="32" cy="32" r="19" fill="none" stroke="#34D399" stroke-opacity="0.18" stroke-width="0.9" />
-  <circle cx="32" cy="32" r="15.5" fill="none" stroke="#FFFFFF" stroke-opacity="0.10" stroke-width="0.8" />
-  <path d="M18 19 A18 18 0 0 1 28 14.5" fill="none" stroke="#A7F3D0" stroke-opacity="0.24" stroke-width="1.8" stroke-linecap="round" />
-  <path d="M46 45 A18 18 0 0 1 36 49.5" fill="none" stroke="#A7F3D0" stroke-opacity="0.22" stroke-width="1.8" stroke-linecap="round" />
-  <circle cx="32" cy="32" r="10.8" fill="#10B981" fill-opacity="0.18" />
-  <circle cx="32" cy="32" r="8.8" fill="url(#cs-em)" />
-  <circle cx="32" cy="32" r="6.4" fill="none" stroke="#A7F3D0" stroke-opacity="0.86" stroke-width="0.9" />
-  <circle cx="32" cy="32" r="2.5" fill="#0B1913" stroke="#ECFDF5" stroke-opacity="0.7" stroke-width="0.7" />
-  <path d="M49.5 16 L46.5 29 L40 36.8" fill="none" stroke="#ECFDF5" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round" />
-  <line x1="41.4" y1="35.1" x2="39.2" y2="37.8" stroke="#6EE7B7" stroke-width="2.8" stroke-linecap="round" />
-  <circle cx="49.5" cy="16" r="3.6" fill="#143025" stroke="#6EE7B7" stroke-width="1.1" />
-  <circle cx="49.5" cy="16" r="1.5" fill="#ECFDF5" />
+  <!-- Outer Studio Chassis -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#cs-bg)" stroke="url(#cs-rim)" stroke-width="1.5"/>
+  <!-- Inner Precision Bezel -->
+  <rect x="7" y="7" width="50" height="50" rx="12" stroke="#A7F3D0" stroke-opacity="0.1" stroke-width="1"/>
+  <!-- Architectural Studio Wave & Mastering Bars -->
+  <rect x="15" y="27" width="4.5" height="10" rx="2.25" fill="#A7F3D0" fill-opacity="0.65"/>
+  <rect x="22.5" y="19" width="4.5" height="26" rx="2.25" fill="url(#cs-bar)"/>
+  <rect x="30" y="13" width="4.5" height="38" rx="2.25" fill="#FFFFFF"/>
+  <rect x="37.5" y="21" width="4.5" height="22" rx="2.25" fill="url(#cs-bar)"/>
+  <rect x="45" y="25" width="4.5" height="14" rx="2.25" fill="#A7F3D0" fill-opacity="0.65"/>
+  <!-- Hi-Fi Tonearm Calibration Node -->
+  <circle cx="48.5" cy="15.5" r="2.2" fill="#34D399"/>
 </svg>

@@ -1,573 +1,519 @@
-/* Central Studio — Gestão da Biblioteca, Staging Inbox, Duplicatas & Montador de Álbuns */
+/* Central Studio — Curadoria Inteligente, Staging Inbox, Duplicatas & Montador de Álbuns */
 
-(function () {
-  window.StudioManagerMixin = {
-    async initManagerView() {
-      this.libraryCache = (await this.api("get_library", "", true)) || [];
+window.StudioManagerMixin = {
+  async initManagerView() {
+    await this.scanStagingInbox(false);
+    await this.loadDuplicatesAndVersions(true);
+    await this.loadCurationHealth();
+    if (!this.libraryCache.length) {
+      const tracks = (await this.api("get_library", "", false)) || [];
+      this.libraryCache = tracks;
+    }
+    this.renderBuilderSourceTracks();
+    this.renderBuilderSelectedTracks();
+  },
+
+  switchManagerTab(subKey, opts = {}) {
+    this.activeManagerSub = subKey || "inbox";
+    ["inbox", "duplicates", "health", "builder"].forEach((k) => {
+      const el = document.getElementById(`mgr-sub-${k}`);
+      if (el) el.classList.toggle("hidden", k !== this.activeManagerSub);
+    });
+    document.querySelectorAll(".manager-subtabs .pill-tab").forEach((btn) => {
+      const isAct = btn.dataset.sub === this.activeManagerSub;
+      btn.classList.toggle("active", isAct);
+      btn.setAttribute("aria-selected", isAct ? "true" : "false");
+    });
+    if (!opts.fromHistory) {
+      this.pushNavHistory("manager", this.activeManagerSub);
+    }
+    this.updateBreadcrumb();
+    if (this.activeManagerSub === "duplicates") this.loadDuplicatesAndVersions(true);
+    if (this.activeManagerSub === "health") this.loadCurationHealth();
+    if (this.activeManagerSub === "builder") {
       this.renderBuilderSourceTracks();
       this.renderBuilderSelectedTracks();
-      if (!this.stagingProposals.length) {
-        await this.scanStagingInbox(false);
-      }
-      await this.loadDuplicatesAndVersions(true);
-    },
+    }
+  },
 
-    async importLegacyDownloads() {
-      const res = await this.api("import_legacy_downloads");
-      if (res && res.ok) {
-        await this.scanStagingInbox(false);
-        await this.loadDuplicatesAndVersions(true);
-      } else if (res && res.error) {
-        this.showToast(res.error, "warning");
-      }
-    },
+  async importLegacyDownloads() {
+    this.showToast("Importando músicas da pasta antiga...", "info");
+    const res = await this.api("import_legacy_downloads");
+    if (res && res.ok) {
+      await this.pollSnapshot(false);
+      await this.scanStagingInbox(false);
+    }
+  },
 
-    switchManagerTab(subKey, opts = {}) {
-      this.activeManagerSub = subKey;
-      document.querySelectorAll(".manager-subtabs .pill-tab").forEach((b) => {
-        const isAct = b.dataset.sub === subKey;
-        b.classList.toggle("active", isAct);
-        b.setAttribute("aria-selected", isAct ? "true" : "false");
-      });
-      ["inbox", "duplicates", "builder", "health"].forEach((k) => {
-        const el = document.getElementById(`mgr-sub-${k}`);
-        if (el) el.classList.toggle("hidden", k !== subKey);
-      });
-      if (!opts.fromHistory && typeof this.pushNavHistory === "function") {
-        this.pushNavHistory("manager", subKey);
-      }
-      if (typeof this.updateBreadcrumb === "function") {
-        this.updateBreadcrumb();
-      }
-      if (subKey === "builder") {
-        this.renderBuilderSourceTracks();
-        this.renderBuilderSelectedTracks();
-      } else if (subKey === "health") {
-        this.loadCurationHealth();
-      } else if (subKey === "duplicates") {
-        this.loadDuplicatesAndVersions(false);
-      } else if (subKey === "inbox") {
-        this.renderStagingList();
-      }
-    },
+  async scanStagingInbox(fetchOnline = true) {
+    const box = document.getElementById("staging-list-container");
+    if (box && fetchOnline) {
+      box.innerHTML = `<p class="muted-sm" style="grid-column:1/-1;text-align:center;padding:32px 0;">Escaneando arquivos novos e consultando metadados oficiais...</p>`;
+    }
+    const res = await this.api("scan_staging_inbox", fetchOnline);
+    this.stagingProposals = (res && res.proposals) || [];
+    const badge = document.getElementById("mgr-tab-inbox-count");
+    if (badge) {
+      badge.textContent = String(this.stagingProposals.length);
+      badge.classList.toggle("hidden", this.stagingProposals.length === 0);
+    }
+    this.renderStagingList();
+  },
 
-    async scanStagingInbox(lookupOnline = true) {
-      document.getElementById("staging-list-container").innerHTML = `<p class="loading-state">Varrendo arquivos inseridos/soltos e consultando catálogo...</p>`;
-      if (lookupOnline) {
-        this.showToast("Consultando Deezer, iTunes BR e MusicBrainz para arquivos novos/soltos...", "info");
-      }
-      const res = await this.api("scan_staging_inbox", lookupOnline);
-      if (!res || !res.ok) return;
-      this.stagingProposals = res.proposals || [];
-      const cntEl = document.getElementById("mgr-tab-inbox-count");
-      if (cntEl) {
-        cntEl.textContent = String(this.stagingProposals.length);
-        cntEl.classList.toggle("hidden", this.stagingProposals.length === 0);
-      }
-      this.renderStagingList();
-      if (lookupOnline) {
-        if (!this.stagingProposals.length) {
-          this.showToast("Nenhum arquivo novo ou fora do padrão encontrado.", "success");
-        } else {
-          this.showToast(`${this.stagingProposals.length} arquivo(s) pronto(s) para revisão e curadoria.`, "info");
-        }
-      }
-    },
+  renderStagingList() {
+    const box = document.getElementById("staging-list-container");
+    if (!box) return;
+    if (!this.stagingProposals.length) {
+      box.innerHTML = `
+        <div class="mgr-empty-state">
+          <strong>Nenhum arquivo solto pendente</strong>
+          <p class="muted-sm">Todos os arquivos em <code>Músicas\\CentralDeMusica</code> já estão organizados nas pastas de artista.</p>
+        </div>`;
+      return;
+    }
 
-    renderStagingList() {
-      const box = document.getElementById("staging-list-container");
-      this.clearScopeRefs("staging");
-      if (!this.stagingProposals.length) {
-        box.innerHTML = `<p class="muted-sm" style="text-align:center;padding:42px 0;">Nenhum arquivo novo ou solto pendente. Cole arquivos na pasta <code>CentralDeMusica</code> e clique em Escanear.</p>`;
-        return;
-      }
-
-      box.innerHTML = this.stagingProposals
-        .map((p, idx) => {
-          const refId = this.registerItemRef({ file_path: p.source_path, title: p.title, artist: p.artist }, "staging");
-          const thumbHtml = p.cover_b64
-            ? `<img src="${this.esc(p.cover_b64)}" alt="Capa" />`
-            : ICONS.music;
-          const reasonBadges = (p.reasons || []).map((r) => `<span class="mini-tag warn">${this.esc(r)}</span>`).join("");
-          const covStatus = p.cover_quality === "ok"
-            ? `<span class="mini-tag lrc">Capa ${this.esc(p.cover_dims || "1:1")}</span>`
-            : `<span class="mini-tag danger">${this.esc(p.cover_dims ? `Capa ${p.cover_dims}` : "Sem Capa")}</span>`;
-          const lrcStatus = p.has_lyrics
-            ? `<span class="mini-tag lrc">Com Letra</span>`
-            : `<span class="mini-tag">Sem Letra</span>`;
-          return `
-        <div class="staging-card">
+    box.innerHTML = this.stagingProposals
+      .map((p, idx) => {
+        const thumb = p.cover_b64
+          ? `<img src="${this.esc(p.cover_b64)}" alt="Capa" />`
+          : ICONS.music;
+        const lrcStatus = p.has_lrc
+          ? `<span class="mini-tag ok">Letra .LRC</span>`
+          : `<span class="mini-tag warn">Sem letra</span>`;
+        return `
+        <article class="staging-card">
           <div class="staging-card-head">
-            <div class="staging-thumb">${thumbHtml}</div>
-            <div style="flex:1;min-width:0;">
-              <div class="staging-paths">
-                <span class="path-old">${this.esc(p.current_rel_path)}</span>
-                <span>→</span>
-                <span class="path-new" id="stg-preview-${idx}">${this.esc(p.suggested_rel_path)}</span>
-                ${p.is_instrumental ? '<span class="mini-tag inst">Instrumental</span>' : ""}
-                ${p.matched_online ? '<span class="mini-tag lrc">Ficha Online</span>' : ""}
-              </div>
-              <div class="lib-pills" style="margin-top:0;">
-                ${covStatus}
+            <div class="staging-thumb">${thumb}</div>
+            <div class="staging-head-meta">
+              <div class="staging-file-line">
+                <strong>${this.esc(p.file_name)}</strong>
                 ${lrcStatus}
-                ${reasonBadges}
               </div>
+              <div class="staging-paths">
+                <span class="path-old">${this.esc(p.current_rel_dir || ".")}</span>
+                <span class="path-arrow">→</span>
+                <span class="path-new" id="stg-path-new-${idx}">${this.esc(p.target_rel_path || "")}</span>
+              </div>
+            </div>
+            <div class="staging-actions-row">
+              <button type="button" class="btn btn-xs btn-subtle" data-action="stg-autocomplete" data-stg-idx="${idx}">Completar tags</button>
+              <button type="button" class="btn btn-xs btn-subtle" data-action="stg-fetch-lyrics" data-stg-idx="${idx}">Buscar letra</button>
+              <button type="button" class="btn btn-xs btn-primary" data-action="stg-apply-one" data-stg-idx="${idx}">Organizar</button>
             </div>
           </div>
           <div class="staging-inputs">
-            <select class="modern-select" style="padding:5px 7px;" data-stg-idx="${idx}" data-stg-field="origin" aria-label="Origem">
-              <option value="Nacional" ${p.origin === "Nacional" ? "selected" : ""}>Nacional (BR)</option>
-              <option value="Internacional" ${p.origin === "Internacional" ? "selected" : ""}>Internacional</option>
-            </select>
-            <input type="text" class="compact-input" value="${this.esc(p.genre)}" placeholder="Gênero (Tag)" data-stg-idx="${idx}" data-stg-field="genre" aria-label="Gênero" />
-            <input type="text" class="compact-input" value="${this.esc(p.album_artist)}" placeholder="Artista" data-stg-idx="${idx}" data-stg-field="album_artist" aria-label="Artista" />
-            <input type="text" class="compact-input" value="${this.esc(p.album)}" placeholder="Álbum" data-stg-idx="${idx}" data-stg-field="album" aria-label="Álbum" />
-            <input type="text" class="compact-input" value="${this.esc(p.title)}" placeholder="Título da Música" data-stg-idx="${idx}" data-stg-field="title" aria-label="Título" />
-            <input type="text" class="compact-input" value="${this.esc(p.year)}" placeholder="Ano" data-stg-idx="${idx}" data-stg-field="year" aria-label="Ano" />
+            <label class="stg-field">
+              <span>Título</span>
+              <input type="text" class="compact-input" value="${this.esc(p.title)}" data-stg-idx="${idx}" data-stg-field="title" aria-label="Título" placeholder="Título da música" />
+            </label>
+            <label class="stg-field">
+              <span>Artista</span>
+              <input type="text" class="compact-input" value="${this.esc(p.artist)}" data-stg-idx="${idx}" data-stg-field="artist" aria-label="Artista" placeholder="Artista" />
+            </label>
+            <label class="stg-field">
+              <span>Álbum</span>
+              <input type="text" class="compact-input" value="${this.esc(p.album)}" data-stg-idx="${idx}" data-stg-field="album" aria-label="Álbum" placeholder="Álbum" />
+            </label>
+            <label class="stg-field">
+              <span>Gênero</span>
+              <input type="text" class="compact-input" value="${this.esc(p.genre)}" data-stg-idx="${idx}" data-stg-field="genre" aria-label="Gênero" placeholder="Gênero" />
+            </label>
+            <label class="stg-field">
+              <span>Pasta raiz</span>
+              <select class="modern-select compact" data-stg-idx="${idx}" data-stg-field="origin" aria-label="Origem">
+                <option value="Nacional" ${p.origin === "Nacional" ? "selected" : ""}>Nacional</option>
+                <option value="Internacional" ${p.origin !== "Nacional" ? "selected" : ""}>Internacional</option>
+              </select>
+            </label>
           </div>
-          <div class="staging-actions-row">
-            <button type="button" class="btn btn-xs btn-soft" data-action="stg-autocomplete" data-stg-idx="${idx}">Auto-Completar Ficha</button>
-            <button type="button" class="btn btn-xs btn-soft" data-action="stg-fetch-lyrics" data-stg-idx="${idx}">Buscar Letra .LRC</button>
-            <button type="button" class="btn btn-xs btn-subtle" data-action="edit-lib-track" data-ref="${refId}">Editar Completo</button>
-            <button type="button" class="btn btn-xs btn-subtle" data-action="play-track" data-ref="${refId}">${ICONS.play}<span>Ouvir</span></button>
-            <button type="button" class="btn btn-xs btn-primary" style="margin-left:auto;" data-action="stg-apply-one" data-stg-idx="${idx}">Salvar &amp; Organizar</button>
-          </div>
-        </div>`;
-        })
-        .join("");
-    },
+        </article>`;
+      })
+      .join("");
+  },
 
-    async autocompleteStagingItem(idx) {
-      const p = this.stagingProposals[idx];
-      if (!p) return;
-      this.showToast(`Buscando ficha oficial para '${p.title}'...`, "info");
-      const r = await this.api("autocomplete_staging_item", p.source_path, p.album_artist || p.artist, p.title);
-      if (!r || !r.ok) {
-        this.showToast((r && r.error) || "Ficha não encontrada.", "warning");
-        return;
-      }
-      if (r.title) p.title = r.title;
-      if (r.artist) p.artist = r.artist;
-      if (r.album_artist) p.album_artist = r.album_artist;
-      if (r.album) p.album = r.album;
-      if (r.year) p.year = String(r.year).slice(0, 4);
-      if (r.origin) p.origin = r.origin;
-      if (r.genre) p.genre = r.genre;
-      if (r.isrc) p.isrc = r.isrc;
-      if (r.composer) p.composer = r.composer;
-      p.matched_online = true;
-      if (r.cover_b64) {
-        p.cover_b64 = r.cover_b64;
-        p.cover_quality = "ok";
-        p.cover_dims = r.cover_dims || "800×800";
-      }
+  updateStagingField(idx, field, val) {
+    const item = this.stagingProposals[idx];
+    if (!item) return;
+    item[field] = val;
+    const originFolder = item.origin === "Nacional" ? "Nacional" : "Internacional";
+    item.target_rel_path = `${originFolder}/${item.artist || "Artista"}/${item.artist || "Artista"} - ${item.title || "Faixa"}.mp3`;
+    const pathEl = document.getElementById(`stg-path-new-${idx}`);
+    if (pathEl) pathEl.textContent = item.target_rel_path;
+  },
+
+  async autocompleteStagingItem(idx) {
+    const item = this.stagingProposals[idx];
+    if (!item) return;
+    const r = await this.api("autocomplete_track_metadata", item.file_path, item.artist, item.title);
+    if (r && r.ok) {
+      Object.assign(item, {
+        title: r.title || item.title,
+        artist: r.artist || item.artist,
+        album: r.album || item.album,
+        genre: r.genre || item.genre,
+        origin: r.origin || item.origin,
+        cover_b64: r.cover_b64 || item.cover_b64,
+      });
+      this.updateStagingField(idx, "title", item.title);
       this.renderStagingList();
-      this.showToast(`Ficha de '${p.title}' preenchida!`, "success");
-    },
+      this.showToast(`Ficha de "${item.title}" atualizada!`, "success");
+    }
+  },
 
-    async fetchStagingLyrics(idx) {
-      const p = this.stagingProposals[idx];
-      if (!p) return;
-      this.showToast(`Buscando letra para '${p.title}'...`, "info");
-      const r = await this.api("fetch_staging_lyrics", p.source_path, p.album_artist || p.artist, p.title, p.origin);
-      if (r && r.ok && r.lyrics) {
-        p.has_lyrics = true;
-        await this.api("save_track_metadata", p.source_path, { synced_lyrics: r.lyrics }, false);
-        this.renderStagingList();
-        this.showToast(`Letra salva em '${p.title}'!`, "success");
-      } else {
-        this.showToast((r && r.error) || "Letra não encontrada no LRCLIB.", "warning");
-      }
-    },
-
-    async applySingleStagingProposal(idx) {
-      const p = this.stagingProposals[idx];
-      if (!p) return;
-      await this.api("apply_staging_batch", [p]);
-      this.stagingProposals.splice(idx, 1);
+  async fetchStagingLyrics(idx) {
+    const item = this.stagingProposals[idx];
+    if (!item) return;
+    const r = await this.api("fetch_track_lyrics", item.file_path, item.artist, item.title, item.origin);
+    if (r && r.ok) {
+      item.synced_lyrics = r.lyrics || "";
+      item.has_lrc = Boolean(item.synced_lyrics);
       this.renderStagingList();
-    },
+      this.showToast("Letra sincronizada anexada à proposta!", "success");
+    }
+  },
 
-    async loadDuplicatesAndVersions(silent = false) {
-      const box = document.getElementById("duplicates-list-container");
-      if (!silent && box) {
-        box.innerHTML = `<p class="loading-state">Analisando SHA-256, ISRC, versões Ao Vivo/Acústico e parcerias...</p>`;
-      }
-      const res = await this.api("get_duplicates_and_versions");
-      if (!res) return;
+  async applySingleStagingProposal(idx) {
+    const item = this.stagingProposals[idx];
+    if (!item) return;
+    await this.api("apply_staging_proposals", [item]);
+    await this.scanStagingInbox(false);
+  },
+
+  async applyStagingProposals() {
+    if (!this.stagingProposals.length) {
+      this.showToast("Nenhuma proposta pendente para aplicar.", "info");
+      return;
+    }
+    await this.api("apply_staging_proposals", this.stagingProposals);
+    await this.scanStagingInbox(false);
+  },
+
+  async loadDuplicatesAndVersions(silent = false) {
+    if (!silent) this.showToast("Analisando impressões acústicas e versões...", "info");
+    const res = await this.api("get_duplicates_and_versions");
+    if (res && res.ok) {
       this.duplicatesData = res;
-      const tot = (res.counts && res.counts.total_groups) || 0;
       const badge = document.getElementById("mgr-tab-dup-count");
+      const totalGroups = (res.groups || []).length;
       if (badge) {
-        badge.textContent = String(tot);
-        badge.classList.toggle("hidden", tot === 0);
+        badge.textContent = String(totalGroups);
+        badge.classList.toggle("hidden", totalGroups === 0);
       }
-      this.renderDuplicatesAndVersions();
-    },
+      this.renderDuplicatesList();
+    }
+  },
 
-    setDuplicateFilter(filterKey) {
-      this.dupFilter = filterKey || "all";
-      document.querySelectorAll("#dup-filter-tabs .pill-tab").forEach((b) => {
-        b.classList.toggle("active", b.dataset.filter === this.dupFilter);
-      });
-      this.renderDuplicatesAndVersions();
-    },
+  setDuplicateFilter(filterKey) {
+    this.dupFilter = filterKey || "all";
+    document.querySelectorAll("#dup-filter-tabs .pill-tab").forEach((b) => {
+      b.classList.toggle("active", b.dataset.filter === this.dupFilter);
+    });
+    this.renderDuplicatesList();
+  },
 
-    renderDuplicatesAndVersions() {
-      const box = document.getElementById("duplicates-list-container");
-      if (!box) return;
-      this.clearScopeRefs("duplicates");
-      const groups = (this.duplicatesData.groups || []).filter(
-        (g) => this.dupFilter === "all" || g.classification === this.dupFilter
-      );
-      if (!groups.length) {
-        box.innerHTML = `<p class="muted-sm" style="text-align:center;padding:42px 0;">Nenhum grupo de duplicatas ou regravações encontrado neste filtro.</p>`;
-        return;
-      }
+  renderDuplicatesList() {
+    const box = document.getElementById("duplicates-list-container");
+    if (!box) return;
+    const groups = (this.duplicatesData.groups || []).filter(
+      (g) => this.dupFilter === "all" || g.classification === this.dupFilter
+    );
+    if (!groups.length) {
+      box.innerHTML = `
+        <div class="mgr-empty-state">
+          <strong>Nenhuma duplicata encontrada neste filtro</strong>
+          <p class="muted-sm">Suas gravações de estúdio, versões ao vivo e parcerias estão organizadas sem conflitos.</p>
+        </div>`;
+      return;
+    }
 
-      box.innerHTML = groups
-        .map((g) => {
-          const clsBadge =
-            g.classification === "exact_duplicate"
-              ? `<span class="mini-tag danger">${this.esc(g.label)}</span>`
-              : g.classification === "possible_duplicate"
-              ? `<span class="mini-tag warn">${this.esc(g.label)}</span>`
-              : `<span class="mini-tag lrc">${this.esc(g.label)}</span>`;
-          const nuanceChips = (g.nuances || [])
-            .map((n) => `<span class="mini-tag">${this.esc(n)}</span>`)
-            .join("");
-          const rows = (g.items || [])
-            .map((it) => {
-              const refId = this.registerItemRef({
-                file_path: it.file_path,
-                title: it.title,
-                artist: it.artist,
-              }, "duplicates");
-              const isRec = it.file_path === g.recommended_keep;
-              const artHtml = it.cover_url
-                ? `<img src="${this.esc(it.cover_url)}" alt="Capa" />`
-                : ICONS.music;
-              const durTxt = it.duration_sec > 0 ? this.fmtSec(it.duration_sec) : "--:--";
-              const mb = (it.file_size / (1024 * 1024)).toFixed(2);
-              return `
-              <div class="dup-item-row">
-                <div class="dup-item-art">${artHtml}</div>
-                <div style="flex:1;min-width:0;">
-                  <strong style="font-size:12.5px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                    ${this.esc(it.artist)} — ${this.esc(it.title)}
-                    ${isRec ? '<span class="mini-tag lrc" style="margin-left:6px;">Maior Qualidade</span>' : ""}
-                  </strong>
-                  <span class="muted-sm" style="display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">
-                    ${this.esc(it.rel_path)} • Álbum: ${this.esc(it.album)}${it.year ? ` (${this.esc(it.year)})` : ""} • ${durTxt} • ${it.bitrate_kbps || 0} kbps • ${mb} MB
-                  </span>
+    this.clearScopeRefs("duplicates");
+    box.innerHTML = groups
+      .map((g) => {
+        const nuancesHtml = (g.nuances || [])
+          .map((n) => `<span class="mini-tag">${this.esc(n)}</span>`)
+          .join("");
+        const rowsHtml = (g.tracks || [])
+          .map((t) => {
+            const refId = this.registerItemRef({ file_path: t.file_path, title: t.title, artist: t.artist }, "duplicates");
+            const rawFmt = (t.format || "MP3").toUpperCase();
+            const fmtLabel = /KBPS|BIT|FLAC/i.test(rawFmt) ? rawFmt : `${rawFmt} · ${t.bitrate_kbps || 320} KBPS`;
+            return `
+            <div class="dup-item-row">
+              <div class="dup-item-main">
+                <div class="dup-item-art">${t.cover_url ? `<img src="${this.esc(t.cover_url)}" alt="" />` : ICONS.music}</div>
+                <div class="dup-item-info">
+                  <div class="dup-item-title-line">
+                    <strong>${this.esc(t.title)}</strong>
+                    <span class="mini-tag">${this.esc(fmtLabel)}</span>
+                    ${t.has_lrc ? `<span class="mini-tag ok">Letra .LRC</span>` : ""}
+                  </div>
+                  <div class="muted-sm">${this.esc(t.artist)} • ${this.esc(t.album)} ${t.year ? `(${this.esc(t.year)})` : ""}</div>
                 </div>
-                <div class="toolbar-actions">
-                  <button type="button" class="btn btn-xs btn-success-soft" data-action="play-track" data-ref="${refId}">${ICONS.play}<span>Ouvir</span></button>
-                  <button type="button" class="btn btn-xs btn-soft" data-action="edit-lib-track" data-ref="${refId}">Editar</button>
-                  <button type="button" class="btn btn-xs btn-subtle" data-action="reveal-track" data-ref="${refId}" title="Abrir na pasta">${ICONS.folder}</button>
-                  ${g.classification !== "different_version" ? `<button type="button" class="btn btn-xs btn-subtle" data-action="mark-version-distinct" data-ref="${refId}" title="Confirmar que esta é uma regravação ou versão diferente">É Outra Versão</button>` : ""}
-                  <button type="button" class="btn btn-xs btn-danger-ghost" data-action="delete-track" data-ref="${refId}" title="Excluir este arquivo específico">${ICONS.trash}</button>
-                </div>
-              </div>`;
-            })
-            .join("");
+              </div>
+              <div class="dup-item-actions">
+                <button type="button" class="btn btn-xs btn-subtle" data-action="play-track" data-ref="${refId}">Ouvir</button>
+                <button type="button" class="btn btn-xs btn-soft" data-action="mark-version-distinct" data-ref="${refId}">Manter versão</button>
+              </div>
+            </div>`;
+          })
+          .join("");
 
-          return `
-          <div class="dup-group-card">
-            <div class="dup-group-head">
-              <strong style="font-family:var(--font-display);font-size:14px;">${this.esc(g.song_key)}</strong>
-              ${clsBadge}
-            </div>
-            <div class="dup-nuances">${nuanceChips}</div>
-            ${rows}
-          </div>`;
-        })
-        .join("");
-    },
+        return `
+        <article class="dup-group-card">
+          <div class="dup-group-head">
+            <strong>${this.esc(g.title)}</strong>
+            <div class="dup-nuances">${nuancesHtml}</div>
+          </div>
+          ${rowsHtml}
+        </article>`;
+      })
+      .join("");
+  },
 
-    async markVersionDistinct(filePath) {
-      const res = await this.api("mark_version_distinct", filePath, "Regravação / versão distinta confirmada");
-      if (res && res.ok) {
-        await this.loadDuplicatesAndVersions(true);
-      }
-    },
+  async markVersionDistinct(filePath) {
+    await this.api("mark_version_distinct", filePath, true);
+    await this.loadDuplicatesAndVersions(true);
+  },
 
-    updateStagingField(idx, field, val) {
-      const p = this.stagingProposals[idx];
-      if (!p) return;
-      p[field] = val;
-      if (field === "album_artist") p.artist = val;
-      const prevEl = document.getElementById(`stg-preview-${idx}`);
-      if (prevEl) {
-        const tmpl = (this.state && this.state.settings && this.state.settings.folder_template) || "nacional_artista";
-        if (tmpl === "nacional_artista") {
-          prevEl.textContent = `${p.origin} / ${p.album_artist} / ${p.title}`;
-        } else if (tmpl === "artista") {
-          prevEl.textContent = `${p.album_artist} / ${p.title}`;
-        } else {
-          prevEl.textContent = `${p.origin} / ${p.album_artist} / (${p.year}) ${p.album} / ${String(p.track_number).padStart(2, "0")} - ${p.title}`;
-        }
-      }
-    },
+  renderBuilderSourceTracks() {
+    const box = document.getElementById("builder-source-list");
+    if (!box) return;
+    const q = (document.getElementById("builder-source-filter")?.value || "").trim().toLowerCase();
+    const list = (this.libraryCache || []).filter(
+      (t) => !q || (t.title || "").toLowerCase().includes(q) || (t.artist || "").toLowerCase().includes(q) || (t.album || "").toLowerCase().includes(q)
+    );
+    this.clearScopeRefs("builder-src");
+    if (!list.length) {
+      box.innerHTML = `<p class="muted-sm" style="text-align:center;padding:24px 0;">Nenhuma faixa encontrada.</p>`;
+      return;
+    }
+    box.innerHTML = list
+      .map((t) => {
+        const refId = this.registerItemRef({ file_path: t.file_path }, "builder-src");
+        const isAdded = this.builderTracks.some((x) => x.file_path === t.file_path);
+        return `
+        <div class="builder-track-row ${isAdded ? "is-added" : ""}">
+          <div class="builder-row-art">${t.cover_url ? `<img src="${this.esc(t.cover_url)}" alt="" />` : ICONS.music}</div>
+          <div style="min-width:0;flex:1;">
+            <strong>${this.esc(t.title)}</strong>
+            <div class="muted-sm">${this.esc(t.artist)} • ${this.esc(t.album)}</div>
+          </div>
+          <button type="button" class="btn btn-xs ${isAdded ? "btn-subtle" : "btn-soft"}" data-action="builder-add-track" data-ref="${refId}">${isAdded ? "Incluída" : "Incluir"}</button>
+        </div>`;
+      })
+      .join("");
+  },
 
-    async applyStagingProposals() {
-      if (!this.stagingProposals.length) {
-        this.showToast("Escaneie músicas soltas primeiro.", "warning");
-        return;
-      }
-      await this.api("apply_staging_batch", this.stagingProposals);
-      this.stagingProposals = [];
-      this.renderStagingList();
-    },
+  addTrackToBuilderObj(track) {
+    if (!track) return;
+    if (this.builderTracks.some((x) => x.file_path === track.file_path)) return;
+    this.builderTracks.push({
+      file_path: track.file_path,
+      artist: track.artist,
+      new_title: track.title,
+      cover_url: track.cover_url || "",
+    });
+  },
 
-    renderBuilderSourceTracks() {
-      const q = (document.getElementById("builder-source-filter").value || "").trim().toLowerCase();
-      const listEl = document.getElementById("builder-source-list");
-      const addedPaths = new Set(this.builderTracks.map((t) => t.file_path));
-
-      const filtered = this.libraryCache.filter((t) => {
-        if (!t.exists || addedPaths.has(t.file_path)) return false;
-        if (!q) return true;
-        return t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || t.album.toLowerCase().includes(q);
-      });
-
-      this.clearScopeRefs("builder");
-      if (!filtered.length) {
-        listEl.innerHTML = `<p class="muted-sm" style="text-align:center;padding:28px 0;">Nenhuma faixa disponível para este filtro.</p>`;
-        return;
-      }
-
-      listEl.innerHTML = filtered
-        .map((t) => {
-          const refId = this.registerItemRef({ file_path: t.file_path }, "builder");
-          return `
-          <div class="builder-track-row">
-            <div style="flex:1;min-width:0;">
-              <strong style="font-size:12px;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">${this.esc(t.title)}</strong>
-              <span class="muted-sm">${this.esc(t.artist)} • Álbum atual: ${this.esc(t.album)}</span>
-            </div>
-            <button type="button" class="btn btn-xs btn-soft" data-action="builder-add-track" data-ref="${refId}">Incluir</button>
-          </div>`;
-        })
-        .join("");
-    },
-
-    addTrackByPathToBuilder(filePath) {
-      const found = this.libraryCache.find((t) => t.file_path === filePath);
-      if (!found) return;
+  addTrackByPathToBuilder(filePath) {
+    const found = (this.libraryCache || []).find((t) => t.file_path === filePath);
+    if (found) {
       this.addTrackToBuilderObj(found);
       this.renderBuilderSourceTracks();
       this.renderBuilderSelectedTracks();
-    },
+    }
+  },
 
-    addTrackToBuilderObj(t) {
-      if (this.builderTracks.some((x) => x.file_path === t.file_path)) return;
-      this.builderTracks.push({
-        file_path: t.file_path,
-        new_title: t.title,
-        artist: t.artist,
-        origin: t.origin || "Nacional",
-        genre: t.genre || "Rock",
-      });
-      if (this.builderTracks.length === 1) {
-        const artEl = document.getElementById("bld-album-artist");
-        const genEl = document.getElementById("bld-genre");
-        const orgEl = document.getElementById("bld-origin");
-        if (!artEl.value) artEl.value = t.artist;
-        if (!genEl.value && t.genre && t.genre !== "Outros") genEl.value = t.genre;
-        if (t.origin) orgEl.value = t.origin;
-      }
-    },
+  addAllFilteredToBuilder() {
+    const q = (document.getElementById("builder-source-filter")?.value || "").trim().toLowerCase();
+    (this.libraryCache || [])
+      .filter((t) => !q || (t.title || "").toLowerCase().includes(q) || (t.artist || "").toLowerCase().includes(q) || (t.album || "").toLowerCase().includes(q))
+      .forEach((t) => this.addTrackToBuilderObj(t));
+    this.renderBuilderSourceTracks();
+    this.renderBuilderSelectedTracks();
+  },
 
-    addAllFilteredToBuilder() {
-      const q = (document.getElementById("builder-source-filter").value || "").trim().toLowerCase();
-      const addedPaths = new Set(this.builderTracks.map((t) => t.file_path));
-      this.libraryCache.forEach((t) => {
-        if (!t.exists || addedPaths.has(t.file_path)) return;
-        if (!q || t.title.toLowerCase().includes(q) || t.artist.toLowerCase().includes(q) || t.album.toLowerCase().includes(q)) {
-          this.addTrackToBuilderObj(t);
-        }
-      });
-      this.renderBuilderSourceTracks();
-      this.renderBuilderSelectedTracks();
-    },
+  removeBuilderTrack(idx) {
+    this.builderTracks.splice(idx, 1);
+    this.renderBuilderSourceTracks();
+    this.renderBuilderSelectedTracks();
+  },
 
-    renderBuilderSelectedTracks() {
-      const box = document.getElementById("builder-selected-list");
-      if (!this.builderTracks.length) {
-        box.innerHTML = `<p class="muted-sm" style="text-align:center;padding:26px 0;">Adicione músicas da coluna à esquerda para montar seu álbum personalizado.</p>`;
-        return;
-      }
+  moveBuilderTrack(idx, delta) {
+    const next = idx + delta;
+    if (next < 0 || next >= this.builderTracks.length) return;
+    const [moved] = this.builderTracks.splice(idx, 1);
+    this.builderTracks.splice(next, 0, moved);
+    this.renderBuilderSelectedTracks();
+  },
 
-      box.innerHTML = this.builderTracks
-        .map(
-          (t, idx) => `
+  clearAlbumBuilder() {
+    this.builderTracks = [];
+    this.renderBuilderSourceTracks();
+    this.renderBuilderSelectedTracks();
+  },
+
+  renderBuilderSelectedTracks() {
+    const box = document.getElementById("builder-selected-list");
+    if (!box) return;
+    if (!this.builderTracks.length) {
+      box.innerHTML = `<div class="mgr-builder-empty">Selecione músicas na lista ao lado para montar o álbum.</div>`;
+      return;
+    }
+    box.innerHTML = this.builderTracks
+      .map(
+        (t, idx) => `
         <div class="builder-track-row">
           <span class="builder-track-num">${String(idx + 1).padStart(2, "0")}</span>
-          <input type="text" class="compact-input" style="flex:1;" value="${this.esc(t.new_title)}" data-builder-title-idx="${idx}" title="Renomear esta música no novo álbum" aria-label="Título da faixa ${idx + 1}" />
-          <button type="button" class="btn btn-xs btn-subtle" data-action="builder-move-up" data-idx="${idx}" title="Subir faixa">Subir</button>
-          <button type="button" class="btn btn-xs btn-subtle" data-action="builder-move-down" data-idx="${idx}" title="Descer faixa">Descer</button>
-          <button type="button" class="btn btn-xs btn-danger-ghost" data-action="builder-remove" data-idx="${idx}" title="Remover" aria-label="Remover faixa ${idx + 1}">${ICONS.close}</button>
+          <input type="text" class="compact-input mgr-rect-input" style="flex:1;min-width:120px;" value="${this.esc(t.new_title)}" data-builder-title-idx="${idx}" aria-label="Nome da faixa ${idx + 1}" />
+          <div style="display:flex;gap:4px;">
+            <button type="button" class="btn btn-xs btn-subtle" data-action="builder-move-up" data-idx="${idx}" title="Subir">↑</button>
+            <button type="button" class="btn btn-xs btn-subtle" data-action="builder-move-down" data-idx="${idx}" title="Descer">↓</button>
+            <button type="button" class="btn btn-xs btn-danger-ghost" data-action="builder-remove" data-idx="${idx}" title="Remover">✕</button>
+          </div>
         </div>`
-        )
-        .join("");
-    },
+      )
+      .join("");
+  },
 
-    moveBuilderTrack(idx, delta) {
-      const target = idx + delta;
-      if (target < 0 || target >= this.builderTracks.length) return;
-      const tmp = this.builderTracks[idx];
-      this.builderTracks[idx] = this.builderTracks[target];
-      this.builderTracks[target] = tmp;
-      this.renderBuilderSelectedTracks();
-    },
-
-    removeBuilderTrack(idx) {
-      this.builderTracks.splice(idx, 1);
-      this.renderBuilderSourceTracks();
-      this.renderBuilderSelectedTracks();
-    },
-
-    clearAlbumBuilder() {
-      this.builderTracks = [];
-      this.builderHasCustomCover = false;
-      document.getElementById("builder-cover-img").classList.add("hidden");
-      document.getElementById("builder-cover-ph").classList.remove("hidden");
-      this.renderBuilderSourceTracks();
-      this.renderBuilderSelectedTracks();
-    },
-
-    async pickBuilderCover() {
-      const r = await this.api("pick_album_builder_cover");
-      if (r && r.ok && r.cover_b64) {
-        this.builderHasCustomCover = true;
-        const img = document.getElementById("builder-cover-img");
+  async pickBuilderCover() {
+    const r = await this.api("pick_builder_cover");
+    if (r && r.ok && r.cover_b64) {
+      this.builderHasCustomCover = true;
+      const img = document.getElementById("builder-cover-img");
+      const ph = document.getElementById("builder-cover-ph");
+      if (img && ph) {
         img.src = r.cover_b64;
         img.classList.remove("hidden");
-        document.getElementById("builder-cover-ph").classList.add("hidden");
+        ph.classList.add("hidden");
       }
-    },
+    }
+  },
 
-    async submitCustomAlbum() {
-      const albumName = document.getElementById("bld-album-name").value.trim();
-      const albumArtist = document.getElementById("bld-album-artist").value.trim();
-      const origin = document.getElementById("bld-origin").value;
-      const genre = document.getElementById("bld-genre").value.trim() || "Outros";
-      const year = document.getElementById("bld-year").value.trim() || "2026";
-      const isComp = document.getElementById("bld-compilation").checked;
+  async submitCustomAlbum() {
+    const albumName = document.getElementById("bld-album-name")?.value.trim();
+    const albumArtist = document.getElementById("bld-album-artist")?.value.trim();
+    if (!albumName || !this.builderTracks.length) {
+      this.showToast("Informe o nome do álbum e adicione ao menos uma faixa.", "warning");
+      return;
+    }
+    const payload = {
+      album_name: albumName,
+      album_artist: albumArtist || this.builderTracks[0].artist,
+      origin: document.getElementById("bld-origin")?.value || "Nacional",
+      genre: document.getElementById("bld-genre")?.value.trim() || "Pop & Rock",
+      year: document.getElementById("bld-year")?.value.trim() || "2026",
+      is_compilation: Boolean(document.getElementById("bld-compilation")?.checked),
+      use_custom_cover: this.builderHasCustomCover,
+      tracks: this.builderTracks,
+    };
+    const res = await this.api("build_custom_album", payload);
+    if (res && res.ok) {
+      this.clearAlbumBuilder();
+      await this.loadLibrary(false);
+    }
+  },
 
-      if (!albumName) {
-        this.showToast("Digite um nome para o novo álbum.", "warning");
-        return;
-      }
-      if (!this.builderTracks.length) {
-        this.showToast("Inclua pelo menos uma música na lista do álbum.", "warning");
-        return;
-      }
+  async loadCurationHealth() {
+    const res = await this.api("get_curation_health");
+    if (res && res.ok) {
+      this.curationData = res;
+      this.renderCurationHealth();
+    }
+  },
 
-      const res = await this.api("create_custom_album", {
-        tracks: this.builderTracks,
-        album_name: albumName,
-        album_artist: albumArtist || "Artista",
-        origin,
-        genre,
-        year,
-        is_compilation: isComp,
-        use_picked_cover: this.builderHasCustomCover,
-      });
+  setCurationFilter(filterKey) {
+    this.activeCurationFilter = filterKey || "all";
+    this.renderCurationHealth();
+  },
 
-      if (res && res.ok) {
-        this.selectedLibraryPaths.clear();
-        this.clearAlbumBuilder();
-        this.libraryCache = (await this.api("get_library", "", false)) || [];
-        this.renderBuilderSourceTracks();
-      } else if (res && res.error) {
-        this.showToast(res.error, "error");
-      }
-    },
+  renderCurationHealth() {
+    const cardsBox = document.getElementById("curation-filter-cards");
+    const itemsBox = document.getElementById("curation-items-container");
+    if (!cardsBox || !itemsBox) return;
 
-    async loadCurationHealth() {
-      document.getElementById("curation-items-container").innerHTML = `<p class="loading-state">Auditando metadados e pastas da coleção...</p>`;
-      const data = await this.api("get_curation_issues");
-      if (!data) return;
-      this.curationData = data;
-      this.renderCurationDashboard();
-    },
+    const c = this.curationData.counts || {};
+    const allItems = this.curationData.items || [];
+    const cards = [
+      { key: "all", label: "Com pendências", val: allItems.length },
+      { key: "missing_cover", label: "Sem capa 1:1", val: c.missing_cover || 0 },
+      { key: "missing_lyrics", label: "Sem letra .LRC", val: c.missing_lyrics || 0 },
+      { key: "missing_year", label: "Sem ano", val: c.missing_year || 0 },
+    ];
+    cardsBox.innerHTML = cards
+      .map((k) => {
+        const isActive = (this.activeCurationFilter || "all") === k.key;
+        return `
+        <button type="button" class="pill-tab ${isActive ? "active" : ""}" data-action="set-curation-filter" data-filter="${k.key}">
+          <span>${this.esc(k.label)}</span>
+          <span class="mgr-filter-count">${k.val}</span>
+        </button>`;
+      })
+      .join("");
 
-    setCurationFilter(filterKey) {
-      this.activeCurationFilter = filterKey;
-      this.renderCurationDashboard();
-    },
+    const issueLabelMap = {
+      missing_lyrics: "Sem letra .LRC",
+      missing_cover: "Sem capa 1:1",
+      missing_year: "Sem ano",
+    };
 
-    renderCurationDashboard() {
-      const c = this.curationData.counts || {};
-      const f = this.activeCurationFilter;
-      document.getElementById("curation-filter-cards").innerHTML = `
-        <div class="kpi-card clickable ${f === "missing_cover" ? "active-filter" : ""}" role="button" tabindex="0" data-action="set-curation-filter" data-filter="${f === "missing_cover" ? "all" : "missing_cover"}">
-          <span>Sem Capa 1:1</span><strong>${c.missing_cover || 0}</strong><small>Clique para filtrar</small>
-        </div>
-        <div class="kpi-card clickable ${f === "missing_lyrics" ? "active-filter" : ""}" role="button" tabindex="0" data-action="set-curation-filter" data-filter="${f === "missing_lyrics" ? "all" : "missing_lyrics"}">
-          <span>Sem Letra .LRC</span><strong>${c.missing_lyrics || 0}</strong><small>Clique para filtrar</small>
-        </div>
-        <div class="kpi-card clickable ${f === "missing_genre" ? "active-filter" : ""}" role="button" tabindex="0" data-action="set-curation-filter" data-filter="${f === "missing_genre" ? "all" : "missing_genre"}">
-          <span>Sem Gênero / Ano</span><strong>${c.missing_genre || 0}</strong><small>Clique para filtrar</small>
-        </div>
-        <div class="kpi-card clickable ${f === "outside_structure" ? "active-filter" : ""}" role="button" tabindex="0" data-action="set-curation-filter" data-filter="${f === "outside_structure" ? "all" : "outside_structure"}">
-          <span>Fora do Padrão de Pastas</span><strong>${c.outside_structure || 0}</strong><small>Clique para filtrar</small>
-        </div>
-      `;
+    const filtered = allItems.filter((it) => {
+      if (!this.activeCurationFilter || this.activeCurationFilter === "all") return true;
+      return (it.issues || []).includes(this.activeCurationFilter);
+    });
 
-      const items = (this.curationData.items || []).filter(
-        (it) => f === "all" || (it.issues || []).includes(f)
-      );
-      const box = document.getElementById("curation-items-container");
-      this.clearScopeRefs("curation");
-      if (!items.length) {
-        box.innerHTML = `<p class="muted-sm" style="text-align:center;padding:36px 0;">Nenhuma pendência encontrada neste filtro.</p>`;
-        return;
-      }
+    if (!filtered.length) {
+      itemsBox.innerHTML = `
+        <div class="mgr-empty-state">
+          <strong>Nenhuma pendência neste filtro</strong>
+          <p class="muted-sm">Todas as músicas verificadas possuem capa 1:1, ano e letra sincronizada.</p>
+        </div>`;
+      return;
+    }
 
-      const issueNames = {
-        missing_cover: "Sem Capa",
-        missing_lyrics: "Sem .LRC",
-        missing_genre: "Sem Gênero/Ano",
-        outside_structure: "Fora da Pasta Oficial",
-      };
-
-      box.innerHTML = items
-        .map((it) => {
-          const refId = this.registerItemRef({ file_path: it.file_path, title: it.title, artist: it.artist }, "curation");
-          const badges = (it.issues || []).map((k) => {
-            let lbl = issueNames[k] || k;
-            if (k === "missing_cover" && it.cover_dims) lbl = `Capa ${it.cover_dims}`;
-            return `<span class="mini-tag">${this.esc(lbl)}</span>`;
-          }).join(" ");
-          return `
-          <div class="queue-row">
-            <div class="queue-row-top">
-              <input type="checkbox" class="curation-chk" data-path="${this.esc(it.file_path)}" checked aria-label="Selecionar ${this.esc(it.title)}" />
-              <span class="q-badge">${this.esc(it.origin)}</span>
-              <span class="q-title" role="button" tabindex="0" data-action="edit-lib-track" data-ref="${refId}">${this.esc(it.artist)} — ${this.esc(it.title)} <small class="muted-sm">(${this.esc(it.rel_path)})</small></span>
-              <div style="display:flex;gap:4px;align-items:center;">${badges} <button type="button" class="btn btn-xs btn-soft" data-action="edit-lib-track" data-ref="${refId}">Editar</button></div>
+    this.clearScopeRefs("curation-health");
+    itemsBox.innerHTML = filtered
+      .map((it) => {
+        const cachedTrack = (this.libraryCache || []).find((t) => t.file_path === it.file_path) || it;
+        const coverUrl = it.cover_url || cachedTrack.cover_url || "";
+        const refId = this.registerItemRef({ file_path: it.file_path, title: it.title, artist: it.artist }, "curation-health");
+        const badgesHtml = (it.issues || [])
+          .map((code) => `<span class="mini-tag warn">${this.esc(issueLabelMap[code] || code)}</span>`)
+          .join("");
+        return `
+        <div class="builder-track-row mgr-health-row">
+          <label class="check-item mgr-health-check">
+            <input type="checkbox" class="curation-chk" checked data-file-path="${this.esc(it.file_path)}" />
+            <div class="builder-row-art">${coverUrl ? `<img src="${this.esc(coverUrl)}" alt="" />` : ICONS.music}</div>
+            <div class="mgr-health-meta">
+              <strong>${this.esc(it.title)}</strong>
+              <div class="muted-sm">${this.esc(it.artist)} • ${this.esc(it.album)} ${it.year ? `(${this.esc(it.year)})` : ""}</div>
             </div>
-          </div>`;
-        })
-        .join("");
-      this.animateQueueRowsEntrance(box);
-    },
+          </label>
+          <div class="mgr-health-actions">
+            ${badgesHtml}
+            <button type="button" class="btn btn-xs btn-subtle" data-action="edit-tags" data-ref="${refId}">Editar</button>
+          </div>
+        </div>`;
+      })
+      .join("");
+  },
 
-    async fixSelectedCurationItems() {
-      const chks = Array.from(document.querySelectorAll(".curation-chk:checked"));
-      const paths = chks.map((el) => el.getAttribute("data-path")).filter(Boolean);
-      if (!paths.length) {
-        this.showToast("Marque pelo menos uma música para corrigir.", "warning");
-        return;
-      }
-      await this.api("fix_curation_batch", paths);
-    },
+  async fixSelectedCurationItems() {
+    const chks = Array.from(document.querySelectorAll(".curation-chk:checked"));
+    const paths = chks.map((c) => c.dataset.filePath).filter(Boolean);
+    if (!paths.length) {
+      this.showToast("Selecione ao menos uma faixa para corrigir.", "info");
+      return;
+    }
+    await this.api("batch_enrich_tracks", paths, true, true, true);
+    await this.loadCurationHealth();
+  },
 
-    async reorganizeWholeLibrary() {
-      await this.api("reorganize_library_structure", false);
-    },
-  };
-})();
+  async reorganizeWholeLibrary() {
+    const res = await this.api("reorganize_whole_library");
+    if (res && res.ok) {
+      await this.loadCurationHealth();
+    }
+  },
+};

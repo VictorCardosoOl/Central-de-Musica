@@ -11,7 +11,7 @@
   <meta property="og:title" content="Central Studio — Música, Vídeo & Curadoria Inteligente" />
   <meta property="og:description" content="Gestão inteligente de acervo musical com capas 1:1, gêneros padronizados, letras .LRC e organização automática em Músicas\CentralDeMusica." />
   <title>Central Studio — Música, Vídeo &amp; Curadoria</title>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=2" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
@@ -19,16 +19,23 @@
   <div class="app-shell">
     <div class="sidebar-backdrop hidden" id="sidebar-backdrop" data-action="close-mobile-nav"></div>
 
-    <!-- SIDEBAR TRANSLÚCIDA ESCURA (ESTILO DESKTOP HI-FI) -->
+    <!-- SIDEBAR FIXA DE ESTÚDIO (ARQUITETURA TONAL PORCELANA) -->
     <aside class="sidebar" id="app-sidebar" aria-label="Navegação principal">
       <div class="brand-header">
         <div class="brand-identity">
           <div class="brand-mark" aria-hidden="true">
-            <img src="assets/favicon.svg" alt="" class="brand-mark-img" />
+            <svg class="brand-mark-svg" viewBox="0 0 36 36" fill="none">
+              <rect x="1" y="1" width="34" height="34" rx="9" fill="#09090B" stroke="rgba(255, 255, 255, 0.16)" stroke-width="1"/>
+              <rect x="8.5" y="15" width="2.5" height="6" rx="1.25" fill="#A1A1AA"/>
+              <rect x="12.6" y="10.5" width="2.5" height="15" rx="1.25" fill="#E4E4E7"/>
+              <rect x="16.75" y="7.5" width="2.5" height="21" rx="1.25" fill="#FFFFFF"/>
+              <rect x="20.9" y="11.5" width="2.5" height="13" rx="1.25" fill="#E4E4E7"/>
+              <rect x="25" y="14" width="2.5" height="8" rx="1.25" fill="#A1A1AA"/>
+            </svg>
           </div>
           <div class="brand-copy">
             <span class="brand-title">Central Studio</span>
-            <span class="brand-sub">Vinyl &amp; Hi-Fi Archive</span>
+            <span class="brand-sub">Hi-Fi Audio Archive</span>
           </div>
         </div>
         <button type="button" class="ghost-icon-btn sidebar-close-btn" data-action="close-mobile-nav" aria-label="Fechar menu">
@@ -36,7 +43,7 @@
         </button>
       </div>
 
-      <div class="nav-group-label">Biblioteca</div>
+      <div class="nav-group-label">Estúdio &amp; Acervo</div>
       <nav class="nav-list" aria-label="Seções do aplicativo">
         <button type="button" class="nav-btn active" data-action="switch-view" data-view="home" data-tooltip="Início &amp; Fila" title="Início &amp; Fila (Alt+1)" aria-current="page">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
@@ -62,33 +69,6 @@
           <kbd class="nav-kbd-hint" aria-hidden="true">4</kbd>
         </button>
       </nav>
-
-      <div class="sidebar-divider"></div>
-
-      <!-- SELETOR RÁPIDO DE MODO E QUALIDADE -->
-      <div class="sidebar-format-box">
-        <div class="nav-group-label" style="padding:0 0 2px 0;">Formato de Saída</div>
-        <div class="segmented" id="sidebar-mode-seg" role="group" aria-label="Modo de download">
-          <button type="button" class="seg-btn active" data-action="set-download-mode" data-mode="musica">Música</button>
-          <button type="button" class="seg-btn" data-action="set-download-mode" data-mode="video">Vídeo</button>
-        </div>
-        <select id="sidebar-quality-select" class="modern-select" aria-label="Qualidade de saída">
-          <option value="mp3_320">MP3 320 kbps — Máxima Compatibilidade</option>
-        </select>
-      </div>
-
-      <div class="sidebar-footer-card">
-        <label class="toggle-row">
-          <span>Monitorar Ctrl+C</span>
-          <input type="checkbox" id="sw-clipboard" data-setting="clipboard_watch" />
-          <span class="toggle-track" aria-hidden="true"></span>
-        </label>
-        <label class="toggle-row">
-          <span>Auto-Tag de CDs</span>
-          <input type="checkbox" id="sw-autotag-cd" checked data-setting="auto_watch_external_files" />
-          <span class="toggle-track" aria-hidden="true"></span>
-        </label>
-      </div>
     </aside>
 
     <!-- PALCO PRINCIPAL (CANVAS EDITORIAL BRANCO PURO / PORCELANA) -->
@@ -220,8 +200,16 @@
                 <span class="stage-badge done" id="badge-completed-count">0</span>
               </button>
             </div>
-            <div class="home-stage-meta">
-              <span class="muted-sm" id="home-stage-hint">CAPA 1:1 · LETRA .LRC · ÁUDIO HI-FI</span>
+            <div class="home-output-matrix" aria-label="Matriz de saída do download">
+              <span class="matrix-label">Matriz de Saída</span>
+              <div class="segmented" id="sidebar-mode-seg" role="group" aria-label="Modo de download">
+                <button type="button" class="seg-btn active" data-action="set-download-mode" data-mode="musica">Música</button>
+                <button type="button" class="seg-btn" data-action="set-download-mode" data-mode="video">Vídeo</button>
+              </div>
+              <select id="sidebar-quality-select" class="modern-select compact" aria-label="Qualidade de saída">
+                <option value="mp3_320">MP3 320 kbps — Alta Fidelidade</option>
+              </select>
+              <span class="muted-sm hidden" id="home-stage-hint">CAPA 1:1 · LETRA .LRC</span>
             </div>
           </div>
 
@@ -257,15 +245,16 @@
               </div>
             </div>
 
-            <!-- COLUNA DIREITA: TIPOGRAFIA MONUMENTAL + ATALHOS EDITORIAIS DE AÇÕES -->
+            <!-- COLUNA DIREITA: TIPOGRAFIA EDITORIAL DELICADA + ATALHOS DE CURADORIA -->
             <div class="saviom-editorial-col">
               <div class="saviom-headline-block">
-                <h2 class="saviom-giant-title">CENTRAL<br/>STUDIO</h2>
-                <p class="saviom-genre-sub">CURADORIA FONOGRÁFICA, CAPAS 1:1, LETRAS .LRC, MASTERIZAÇÃO EBU R128</p>
+                <span class="saviom-eyebrow-pill">Arquivo Fonográfico · Hi-Fi Studio</span>
+                <h2 class="saviom-giant-title">Central <em>Studio</em></h2>
+                <p class="saviom-genre-sub">Curadoria fonográfica com capas 1:1 em alta definição, letras sincronizadas .LRC e masterização acústica EBU R128.</p>
               </div>
 
               <div class="saviom-tracklist-section">
-                <div class="saviom-section-kicker">ATALHOS &amp; CAPTURA</div>
+                <div class="saviom-section-kicker">Atalhos &amp; Captura</div>
                 <div class="bento-quick-grid">
                   <button type="button" class="quick-tile" data-action="paste-omnibox">
                     <span class="saviom-track-idx">01</span>
@@ -273,8 +262,8 @@
                       <svg viewBox="0 0 24 24"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
                     </div>
                     <div class="saviom-track-copy">
-                      <strong>COLAR LINK DO YOUTUBE</strong>
-                      <span>VÍDEOS ÚNICOS, ÁLBUNS, PLAYLISTS &amp; CANAIS</span>
+                      <strong>Colar link do YouTube</strong>
+                      <span>Vídeos únicos, álbuns completos, playlists e canais</span>
                     </div>
                     <span class="saviom-track-dur">URL · 1:1</span>
                   </button>
@@ -285,10 +274,10 @@
                       <svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
                     </div>
                     <div class="saviom-track-copy">
-                      <strong>PESQUISAR PELO NOME</strong>
-                      <span>BUSCA DIRETA POR ARTISTA E FAIXA NO CATÁLOGO</span>
+                      <strong>Pesquisar pelo nome</strong>
+                      <span>Busca direta por artista e faixa no catálogo oficial</span>
                     </div>
-                    <span class="saviom-track-dur">320K · FLAC</span>
+                    <span class="saviom-track-dur">320k · FLAC</span>
                   </button>
 
                   <button type="button" class="quick-tile" data-action="pick-cd-folder">
@@ -297,8 +286,8 @@
                       <svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="3"/></svg>
                     </div>
                     <div class="saviom-track-copy">
-                      <strong>ORGANIZAR CD OU PASTA DO PC</strong>
-                      <span>APLICA TAGS OFICIAIS, CAPA 1000PX E LETRAS .LRC</span>
+                      <strong>Organizar CD ou pasta do PC</strong>
+                      <span>Aplica tags oficiais ID3v2.4, capa 1000px e letras .LRC</span>
                     </div>
                     <span class="saviom-track-dur">ID3v2.4</span>
                   </button>
@@ -375,72 +364,97 @@
           </div>
         </section>
 
-        <!-- VISTA 2: MINHA BIBLIOTECA -->
+        <!-- VISTA 2: MINHA BIBLIOTECA (FLUID MONOCHROME CATALOG) -->
         <section class="view" id="view-library">
-          <!-- KPIs EDITORIAIS MINIMALISTAS -->
+          <!-- FAIXA FLUIDA DE MÉTRICAS DO ACERVO -->
           <div class="lib-kpi-strip" id="lib-kpi-strip">
             <button type="button" class="lib-kpi-chip active" data-action="set-lib-filter" data-filter="all">
-              <span>Total de Faixas</span>
+              <div class="lib-kpi-head">
+                <span>Total de Faixas</span>
+                <i class="lib-kpi-dot" aria-hidden="true"></i>
+              </div>
               <strong id="lib-kpi-total">0</strong>
             </button>
             <button type="button" class="lib-kpi-chip" data-action="set-lib-filter" data-filter="artists">
-              <span>Artistas</span>
+              <div class="lib-kpi-head">
+                <span>Artistas</span>
+                <i class="lib-kpi-dot" aria-hidden="true"></i>
+              </div>
               <strong id="lib-kpi-artists">0</strong>
             </button>
             <button type="button" class="lib-kpi-chip" data-action="set-lib-filter" data-filter="external">
-              <span>Novas / Externas</span>
+              <div class="lib-kpi-head">
+                <span>Novas / Externas</span>
+                <i class="lib-kpi-dot warn" aria-hidden="true"></i>
+              </div>
               <strong id="lib-kpi-external">0</strong>
             </button>
             <button type="button" class="lib-kpi-chip" data-action="set-lib-filter" data-filter="duplicates">
-              <span>Duplicatas &amp; Versões</span>
+              <div class="lib-kpi-head">
+                <span>Duplicatas &amp; Versões</span>
+                <i class="lib-kpi-dot" aria-hidden="true"></i>
+              </div>
               <strong id="lib-kpi-dups">0</strong>
             </button>
             <button type="button" class="lib-kpi-chip" data-action="set-lib-filter" data-filter="incomplete">
-              <span>Pendências (Capa/Letra)</span>
+              <div class="lib-kpi-head">
+                <span>Pendências (Capa/Letra)</span>
+                <i class="lib-kpi-dot warn" aria-hidden="true"></i>
+              </div>
               <strong id="lib-kpi-incomplete">0</strong>
             </button>
           </div>
 
-          <div class="section-toolbar">
-            <input type="search" enterkeyhint="search" id="library-search-input" class="search-wide" aria-label="Pesquisar na biblioteca" placeholder="Pesquisar por música, artista, álbum, gênero, origem ou ISRC..." />
-            <div class="toolbar-actions">
-              <select id="lib-filter-genre" class="modern-select compact" aria-label="Filtrar por gênero">
-                <option value="">Todos os Gêneros</option>
-              </select>
-              <select id="lib-filter-artist" class="modern-select compact" aria-label="Filtrar por artista">
-                <option value="">Todos os Artistas</option>
-              </select>
-              <select id="lib-sort-select" class="modern-select compact" aria-label="Ordenar biblioteca">
-                <option value="recent">Mais Recentes</option>
-                <option value="artist">Artista (A–Z)</option>
-                <option value="title">Título (A–Z)</option>
-                <option value="genre">Gênero</option>
-                <option value="year">Ano</option>
-              </select>
-              <div class="pill-tabs" role="group" aria-label="Modo de visualização">
-                <button type="button" class="pill-tab active" id="btn-lib-view-grid" data-action="set-lib-view-mode" data-mode="grid">Grade</button>
-                <button type="button" class="pill-tab" id="btn-lib-view-list" data-action="set-lib-view-mode" data-mode="list">Lista</button>
+          <!-- BARRA FLUIDA DE FILTRAGEM & BUSCA DA BIBLIOTECA -->
+          <div class="lib-command-deck">
+            <div class="section-toolbar">
+              <div class="lib-search-box">
+                <svg class="lib-search-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input type="search" enterkeyhint="search" id="library-search-input" class="search-wide" aria-label="Pesquisar na biblioteca" placeholder="Pesquisar por música, artista, álbum, gênero ou ISRC..." />
               </div>
-              <button type="button" class="btn btn-soft" data-action="sync-library" title="Remove músicas apagadas do disco e indexa arquivos novos">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
-                <span>Sincronizar</span>
-              </button>
-              <button type="button" class="btn btn-subtle" data-action="open-deduplicator">Duplicatas &amp; Versões</button>
-              <button type="button" class="btn btn-subtle" data-action="export-catalog">Exportar</button>
+              <div class="toolbar-selects">
+                <select id="lib-filter-genre" class="modern-select compact" aria-label="Filtrar por gênero">
+                  <option value="">Todos os Gêneros</option>
+                </select>
+                <select id="lib-filter-artist" class="modern-select compact" aria-label="Filtrar por artista">
+                  <option value="">Todos os Artistas</option>
+                </select>
+                <select id="lib-sort-select" class="modern-select compact" aria-label="Ordenar biblioteca">
+                  <option value="recent">Mais Recentes</option>
+                  <option value="artist">Artista (A–Z)</option>
+                  <option value="title">Título (A–Z)</option>
+                  <option value="genre">Gênero</option>
+                  <option value="year">Ano</option>
+                </select>
+              </div>
+            </div>
+
+            <div class="lib-deck-bottom-row">
+              <div class="lib-filter-pills" id="lib-filter-pills">
+                <button type="button" class="pill-tab active" data-action="set-lib-filter" data-filter="all">Todas</button>
+                <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="nacional">Nacional</button>
+                <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="internacional">Internacional</button>
+                <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="external">Externas</button>
+                <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="duplicates">Duplicatas</button>
+                <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="no_lyrics">Sem Letra</button>
+                <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="bad_cover">Capa Pendente</button>
+              </div>
+              <div class="toolbar-actions">
+                <div class="pill-tabs lib-view-switch" role="group" aria-label="Modo de visualização">
+                  <button type="button" class="pill-tab active" id="btn-lib-view-grid" data-action="set-lib-view-mode" data-mode="grid">Grade</button>
+                  <button type="button" class="pill-tab" id="btn-lib-view-list" data-action="set-lib-view-mode" data-mode="list">Lista</button>
+                </div>
+                <button type="button" class="btn btn-soft btn-sm" data-action="sync-library" title="Remove músicas apagadas do disco e indexa arquivos novos">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><polyline points="1 20 1 14 7 14"/><path d="M3.51 9a9 9 0 0 1 14.85-3.36L23 10M1 14l4.64 4.36A9 9 0 0 0 20.49 15"/></svg>
+                  <span>Sincronizar</span>
+                </button>
+                <button type="button" class="btn btn-subtle btn-sm" data-action="open-deduplicator">Duplicatas</button>
+                <button type="button" class="btn btn-subtle btn-sm" data-action="export-catalog">Exportar</button>
+              </div>
             </div>
           </div>
 
-          <div class="lib-filter-pills" id="lib-filter-pills">
-            <button type="button" class="pill-tab active" data-action="set-lib-filter" data-filter="all">Todas</button>
-            <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="nacional">Nacional</button>
-            <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="internacional">Internacional</button>
-            <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="external">Inseridas Depois / Externas</button>
-            <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="duplicates">Duplicatas &amp; Regravações</button>
-            <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="no_lyrics">Sem Letra</button>
-            <button type="button" class="pill-tab" data-action="set-lib-filter" data-filter="bad_cover">Capa Pendente / Não 1:1</button>
-          </div>
-
-          <!-- BARRA FLUTUANTE DE AÇÕES EM LOTE -->
+          <!-- BARRA DE AÇÕES EM LOTE -->
           <div class="lib-batch-bar hidden" id="lib-batch-bar">
             <strong id="lib-batch-count">0 faixa(s) selecionada(s)</strong>
             <div class="toolbar-actions">
@@ -451,79 +465,88 @@
             </div>
           </div>
 
+          <!-- LISTA / GRADE FLUIDA DO ACERVO -->
           <div class="library-grid" id="library-container"></div>
         </section>
 
-        <!-- VISTA 2B: GESTÃO INTELIGENTE DA BIBLIOTECA & MONTADOR DE ÁLBUNS -->
+        <!-- VISTA 2B: CURADORIA FLUIDA DA BIBLIOTECA & MONTADOR DE ÁLBUNS -->
         <section class="view" id="view-manager">
           <div class="manager-header-card">
-            <div class="manager-rule-row">
-              <div>
-                <span class="hierarchy-chip" id="mgr-hierarchy-chip">PADRÃO ATIVO: Nacional / Internacional → Artista → Faixa (Instrumentais: Compositor - Música)</span>
-                <p class="muted-sm" style="margin-top:6px;">Pasta ativa: <code id="mgr-active-folder-lbl">Músicas\CentralDeMusica</code> • Arquivos soltos colocados na pasta são detectados para análise, autocompletar ficha, letra e capa 1:1.</p>
+            <div class="mgr-topbar">
+              <div class="manager-subtabs" role="tablist" aria-label="Ferramentas de gestão">
+                <button type="button" class="pill-tab active" role="tab" aria-selected="true" data-action="switch-mgr-tab" data-sub="inbox">
+                  <span>Novos &amp; Soltos</span>
+                  <span class="tab-mini-badge hidden" id="mgr-tab-inbox-count">0</span>
+                </button>
+                <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="switch-mgr-tab" data-sub="duplicates">
+                  <span>Duplicatas</span>
+                  <span class="tab-mini-badge hidden" id="mgr-tab-dup-count">0</span>
+                </button>
+                <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="switch-mgr-tab" data-sub="health">
+                  <span>Diagnóstico</span>
+                </button>
+                <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="switch-mgr-tab" data-sub="builder">
+                  <span>Montar Álbum</span>
+                </button>
               </div>
+
               <div class="manager-controls-inline">
+                <div class="mgr-folder-inline" title="Pasta monitorada">
+                  <span>Pasta</span>
+                  <code id="mgr-active-folder-lbl">Músicas\CentralDeMusica</code>
+                </div>
                 <select id="mgr-auto-mode" class="modern-select compact" aria-label="Modo de organização automática">
-                  <option value="review">Revisar Antes (Recomendado — Analisar &amp; Editar)</option>
-                  <option value="autopilot">Piloto Automático (Organiza Sozinho)</option>
+                  <option value="review">Revisar antes</option>
+                  <option value="autopilot">Piloto automático</option>
                 </select>
                 <select id="mgr-template-select" class="modern-select compact" aria-label="Modelo de estrutura de pastas">
                   <option value="genre_artist_album">[Nacional / Internacional] / Artista / Álbum</option>
                 </select>
-                <label class="check-item" style="font-size:12px;white-space:nowrap;">
+                <label class="check-item mgr-norm-check">
                   <input type="checkbox" id="mgr-norm-genre" checked data-setting="normalize_genres" />
-                  <span>Padronizar gêneros musicais</span>
+                  <span>Padronizar gêneros</span>
                 </label>
               </div>
             </div>
+
+            <span class="hierarchy-chip hidden" id="mgr-hierarchy-chip"></span>
 
             <div class="legacy-import-banner hidden" id="legacy-import-banner">
               <div>
                 <strong id="legacy-import-title">Músicas encontradas na pasta antiga de Downloads</strong>
                 <span class="muted-sm" id="legacy-import-desc">Copie seus arquivos anteriores para Músicas\CentralDeMusica sem apagar os originais.</span>
               </div>
-              <button type="button" class="btn btn-sm btn-primary" data-action="import-legacy-downloads">Importar para Músicas\CentralDeMusica</button>
-            </div>
-
-            <div class="manager-subtabs" role="tablist" aria-label="Ferramentas de gestão">
-              <button type="button" class="pill-tab active" role="tab" aria-selected="true" data-action="switch-mgr-tab" data-sub="inbox">Novos &amp; Soltos <span class="tab-mini-badge hidden" id="mgr-tab-inbox-count">0</span></button>
-              <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="switch-mgr-tab" data-sub="duplicates">Duplicatas &amp; Versões <span class="tab-mini-badge hidden" id="mgr-tab-dup-count">0</span></button>
-              <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="switch-mgr-tab" data-sub="health">Saúde &amp; Curadoria</button>
-              <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="switch-mgr-tab" data-sub="builder">Montar Álbum Personalizado</button>
+              <button type="button" class="btn btn-sm btn-primary" data-action="import-legacy-downloads">Importar arquivos</button>
             </div>
           </div>
 
           <!-- SUB-ABA 1: NOVOS, INSERIDOS DEPOIS & SOLTOS -->
           <div class="mgr-subview" id="mgr-sub-inbox">
-            <div class="section-toolbar" style="margin-bottom:10px;">
-              <div class="toolbar-actions">
-                <button type="button" class="btn btn-soft" data-action="scan-staging">Escanear Novos &amp; Soltos + Buscar Ficha Online</button>
-                <button type="button" class="btn btn-subtle" data-action="scan-staging-local">Escanear Só Local (Rápido)</button>
+            <div class="mgr-sheet-toolbar">
+              <div class="mgr-sheet-heading">
+                <h3>Arquivos soltos na pasta</h3>
+                <span class="muted-sm">Revise e edite os metadados antes de arquivar nas pastas de artista</span>
               </div>
               <div class="toolbar-actions">
-                <button type="button" class="btn btn-cta btn-sm" id="btn-apply-staging" data-action="apply-staging">Salvar Fichas &amp; Organizar Tudo</button>
+                <button type="button" class="btn btn-subtle btn-sm" data-action="scan-staging-local">Atualizar pasta</button>
+                <button type="button" class="btn btn-soft btn-sm" data-action="scan-staging">Buscar tags online</button>
+                <button type="button" class="btn btn-cta btn-sm" id="btn-apply-staging" data-action="apply-staging">Organizar todos</button>
               </div>
             </div>
-            <div class="staging-list" id="staging-list-container">
-              <p class="muted-sm" style="text-align:center;padding:42px 0;">Arquivos inseridos manualmente em <code>Músicas\CentralDeMusica</code> aparecem aqui para autocompletar ficha, buscar letra, ajustar capa 1:1 e organizar pastas.</p>
-            </div>
+            <div class="staging-list" id="staging-list-container"></div>
           </div>
 
-          <!-- SUB-ABA 2: DUPLICATAS, REGRAVAÇÕES & PARCERIAS (ZERO EXCLUSÃO AUTOMÁTICA) -->
+          <!-- SUB-ABA 2: DUPLICATAS, REGRAVAÇÕES & PARCERIAS -->
           <div class="mgr-subview hidden" id="mgr-sub-duplicates">
-            <div class="dup-policy-banner">
-              <div>
-                <strong>Proteção de Regravações &amp; Parcerias Ativa</strong>
-                <p class="muted-sm">O sistema nunca apaga duplicatas sozinho. Compare gravações de estúdio, versões ao vivo/acústicas e parcerias lado a lado antes de decidir o que manter.</p>
+            <div class="mgr-sheet-toolbar">
+              <div class="pill-tabs mgr-seg-tabs" id="dup-filter-tabs">
+                <button type="button" class="pill-tab active" data-action="set-dup-filter" data-filter="all">Todas</button>
+                <button type="button" class="pill-tab" data-action="set-dup-filter" data-filter="exact_duplicate">Exatas</button>
+                <button type="button" class="pill-tab" data-action="set-dup-filter" data-filter="possible_duplicate">Possíveis</button>
+                <button type="button" class="pill-tab" data-action="set-dup-filter" data-filter="different_version">Versões &amp; Ao Vivo</button>
               </div>
               <div class="toolbar-actions">
-                <div class="pill-tabs" id="dup-filter-tabs">
-                  <button type="button" class="pill-tab active" data-action="set-dup-filter" data-filter="all">Todos</button>
-                  <button type="button" class="pill-tab" data-action="set-dup-filter" data-filter="exact_duplicate">Duplicatas Exatas</button>
-                  <button type="button" class="pill-tab" data-action="set-dup-filter" data-filter="possible_duplicate">Possíveis Duplicatas</button>
-                  <button type="button" class="pill-tab" data-action="set-dup-filter" data-filter="different_version">Regravações &amp; Parcerias</button>
-                </div>
-                <button type="button" class="btn btn-soft btn-sm" data-action="load-duplicates">Reanalisar Biblioteca</button>
+                <button type="button" class="btn btn-soft btn-sm" data-action="load-duplicates">Reanalisar</button>
               </div>
             </div>
             <div class="staging-list" id="duplicates-list-container"></div>
@@ -531,74 +554,88 @@
 
           <!-- SUB-ABA 3: MONTADOR DE ÁLBUM PERSONALIZADO -->
           <div class="mgr-subview hidden" id="mgr-sub-builder">
-            <div class="two-col-grid">
-              <div class="panel-card" style="min-height:0;">
-                <div class="card-head">
-                  <div>
-                    <h2>1. Escolher Músicas da Coleção</h2>
-                    <span class="muted-sm">Filtre por artista para juntar faixas de álbuns ou singles diferentes</span>
-                  </div>
-                  <button type="button" class="btn btn-xs btn-soft" data-action="builder-add-filtered">Incluir Filtradas</button>
+            <div class="mgr-builder-sheet">
+              <div class="mgr-builder-pane mgr-builder-left">
+                <div class="mgr-pane-head">
+                  <h3>Faixas da biblioteca</h3>
+                  <button type="button" class="btn btn-xs btn-soft" data-action="builder-add-filtered">Incluir filtradas</button>
                 </div>
-                <input type="search" enterkeyhint="search" id="builder-source-filter" class="compact-input" aria-label="Filtrar músicas da coleção" style="margin-bottom:10px;" placeholder="Digite o nome do artista ou música..." />
-                <div class="queue-list" id="builder-source-list" style="padding:4px;"></div>
+                <input type="search" enterkeyhint="search" id="builder-source-filter" class="compact-input mgr-rect-input" aria-label="Filtrar músicas da coleção" placeholder="Buscar por título, artista ou álbum..." />
+                <div class="queue-list mgr-builder-tracklist" id="builder-source-list"></div>
               </div>
 
-              <div class="panel-card" style="min-height:0;">
-                <div class="card-head" style="margin-bottom:8px;">
-                  <div>
-                    <h2>2. Configurar Álbum, Capa &amp; Nomes</h2>
-                    <span class="muted-sm">Altere a capa de todas as músicas, renomeie e defina a ordem</span>
-                  </div>
+              <div class="mgr-builder-pane mgr-builder-right">
+                <div class="mgr-pane-head">
+                  <h3>Novo álbum</h3>
                   <button type="button" class="btn btn-xs btn-danger-ghost" data-action="builder-clear">Limpar</button>
                 </div>
 
                 <div class="builder-meta-top">
-                  <div class="cover-box" style="width:82px;height:82px;" role="button" tabindex="0" data-action="pick-builder-cover" title="Clique para escolher uma nova capa 1:1 para todas as músicas deste álbum" aria-label="Escolher nova capa para o álbum personalizado">
+                  <div class="cover-box mgr-builder-cover" role="button" tabindex="0" data-action="pick-builder-cover" title="Escolher capa 1:1" aria-label="Escolher nova capa para o álbum personalizado">
                     <img id="builder-cover-img" class="hidden" alt="Nova Capa do Álbum" />
-                    <div id="builder-cover-ph" class="cover-placeholder" style="font-size:11px;text-align:center;padding:4px;">Nova Capa<br/>1:1</div>
-                    <div class="cover-hover-badge">Escolher</div>
+                    <div id="builder-cover-ph" class="cover-placeholder">
+                      <strong>Capa 1:1</strong>
+                      <span>Alterar</span>
+                    </div>
+                    <div class="cover-hover-badge">Trocar</div>
                   </div>
                   <div class="builder-fields-grid">
-                    <input type="text" id="bld-album-name" class="compact-input" aria-label="Nome do novo álbum" placeholder="Nome do Novo Álbum" />
-                    <input type="text" id="bld-album-artist" class="compact-input" aria-label="Artista do álbum" placeholder="Artista do Álbum" />
-                    <select id="bld-origin" class="modern-select" aria-label="Origem do álbum" style="padding:5px 8px;">
-                      <option value="Nacional">Nacional (BR)</option>
-                      <option value="Internacional">Internacional</option>
-                    </select>
-                    <input type="text" id="bld-genre" class="compact-input" aria-label="Gênero musical" placeholder="Gênero (ex: Rock, MPB)" />
-                    <input type="number" inputmode="numeric" min="1900" max="2100" id="bld-year" class="compact-input" aria-label="Ano de lançamento" value="2026" placeholder="Ano" />
-                    <label class="check-item" style="font-size:11.5px;">
-                      <input type="checkbox" id="bld-compilation" />
-                      <span>Vários Artistas</span>
+                    <label class="stg-field">
+                      <span>Álbum</span>
+                      <input type="text" id="bld-album-name" class="compact-input" aria-label="Nome do novo álbum" placeholder="Nome do álbum" />
                     </label>
+                    <label class="stg-field">
+                      <span>Artista</span>
+                      <input type="text" id="bld-album-artist" class="compact-input" aria-label="Artista do álbum" placeholder="Artista principal" />
+                    </label>
+                    <label class="stg-field">
+                      <span>Pasta raiz</span>
+                      <select id="bld-origin" class="modern-select compact" aria-label="Origem do álbum">
+                        <option value="Nacional">Nacional</option>
+                        <option value="Internacional">Internacional</option>
+                      </select>
+                    </label>
+                    <label class="stg-field">
+                      <span>Gênero</span>
+                      <input type="text" id="bld-genre" class="compact-input" aria-label="Gênero musical" placeholder="Ex: Rock, MPB" />
+                    </label>
+                    <label class="stg-field">
+                      <span>Ano</span>
+                      <input type="number" inputmode="numeric" min="1900" max="2100" id="bld-year" class="compact-input" aria-label="Ano de lançamento" value="2026" placeholder="2026" />
+                    </label>
+                    <div class="stg-field stg-field-check">
+                      <span>Formato</span>
+                      <label class="check-item">
+                        <input type="checkbox" id="bld-compilation" />
+                        <span>Coletânea</span>
+                      </label>
+                    </div>
                   </div>
                 </div>
 
-                <div class="muted-sm" style="margin:6px 0 4px;font-weight:600;">Faixas do Álbum (edite o nome ou mude a ordem):</div>
-                <div class="queue-list" id="builder-selected-list" style="padding:4px;margin-bottom:10px;"></div>
+                <div class="mgr-builder-subhead">
+                  <span>Faixas incluídas</span>
+                </div>
+                <div class="queue-list mgr-builder-tracklist" id="builder-selected-list"></div>
 
-                <button type="button" class="btn btn-cta full-w" data-action="submit-custom-album">Montar Álbum, Aplicar Capa &amp; Renomear Músicas</button>
+                <div class="mgr-builder-footer">
+                  <button type="button" class="btn btn-cta" data-action="submit-custom-album">Salvar álbum</button>
+                </div>
               </div>
             </div>
           </div>
 
-          <!-- SUB-ABA 4: SAÚDE, PENDÊNCIAS DE TAGS & REORGANIZADOR EM MASSA -->
+          <!-- SUB-ABA 4: DIAGNÓSTICO & PENDÊNCIAS DE TAGS -->
           <div class="mgr-subview hidden" id="mgr-sub-health">
-            <div class="bento-stats-row" id="curation-filter-cards" style="margin-bottom:12px;"></div>
-            <div class="panel-card" style="flex:1;min-height:0;">
-              <div class="card-head">
-                <div>
-                  <h2 id="curation-list-title">Pendências Detectadas na Biblioteca</h2>
-                  <span class="muted-sm">Selecione músicas incompletas para buscar capa 1:1, gênero e letra na internet ou editar manualmente</span>
-                </div>
-                <div class="toolbar-actions">
-                  <button type="button" class="btn btn-soft btn-sm" data-action="fix-curation-selected">Corrigir Selecionadas na Internet</button>
-                  <button type="button" class="btn btn-primary btn-sm" data-action="reorganize-library">Reorganizar Toda a Biblioteca no Padrão</button>
-                </div>
+            <div class="mgr-sheet-toolbar">
+              <div class="pill-tabs mgr-seg-tabs" id="curation-filter-cards"></div>
+              <div class="toolbar-actions">
+                <button type="button" class="btn btn-soft btn-sm" data-action="fix-curation-selected">Completar tags online</button>
+                <button type="button" class="btn btn-primary btn-sm" data-action="reorganize-library">Organizar pastas</button>
               </div>
-              <div class="queue-list" id="curation-items-container"></div>
             </div>
+            <h2 class="hidden" id="curation-list-title">Pendências</h2>
+            <div class="queue-list mgr-ledger-list" id="curation-items-container"></div>
           </div>
         </section>
 
@@ -618,9 +655,9 @@
               <div class="form-row">
                 <label for="cfg-theme">Tema Visual</label>
                 <select id="cfg-theme" class="modern-select">
-                  <option value="alabaster">Estúdio Esmeralda (Claro &amp; Porcelana)</option>
-                  <option value="crystal">Obsidiana Noturna (Escuro &amp; Menta)</option>
-                  <option value="editorial">Porcelana Editorial (Suave &amp; Grafite)</option>
+                  <option value="alabaster">Monocromático Claro (Branco &amp; Preto)</option>
+                  <option value="crystal">Monocromático Escuro (Obsidiana &amp; Branco)</option>
+                  <option value="editorial">Editorial Grafite (Papel &amp; Tinta)</option>
                 </select>
               </div>
               <div class="form-row toolbar-actions" style="margin-top:14px;">
@@ -654,7 +691,19 @@
             </div>
 
             <div class="panel-card span-2">
-              <h2>Automação de Metadados &amp; Processamento de Áudio</h2>
+              <h2>Automação &amp; Processamento DSP</h2>
+              <div class="settings-automation-bar">
+                <label class="toggle-row">
+                  <span>Monitorar área de transferência (Ctrl+C) para links do YouTube</span>
+                  <input type="checkbox" id="sw-clipboard" data-setting="clipboard_watch" />
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+                <label class="toggle-row">
+                  <span>Auto-Tag automática de CDs e pastas externas</span>
+                  <input type="checkbox" id="sw-autotag-cd" checked data-setting="auto_watch_external_files" />
+                  <span class="toggle-track" aria-hidden="true"></span>
+                </label>
+              </div>
               <div class="checks-grid" id="cfg-checks-container"></div>
             </div>
 
@@ -827,14 +876,20 @@
         <div class="dock-art-badge" id="dock-art-badge" role="button" tabindex="0" data-action="jump-to-playing-track" title="Mostrar faixa atual na Biblioteca" aria-label="Ir para a faixa atual na Biblioteca">
           <div class="dock-vinyl-disc" aria-hidden="true"></div>
           <img id="dock-art-img" class="dock-art-img hidden" alt="" />
-          <svg class="dock-art-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/></svg>
+          <svg class="dock-art-icon" viewBox="0 0 24 24" aria-hidden="true">
+            <line x1="4" y1="10" x2="4" y2="14" stroke-linecap="round"/>
+            <line x1="8" y1="7" x2="8" y2="17" stroke-linecap="round"/>
+            <line x1="12" y1="4" x2="12" y2="20" stroke-linecap="round"/>
+            <line x1="16" y1="8" x2="16" y2="16" stroke-linecap="round"/>
+            <line x1="20" y1="10" x2="20" y2="14" stroke-linecap="round"/>
+          </svg>
         </div>
         <div class="dock-track-meta" role="button" tabindex="0" data-action="toggle-dock-lyrics" title="Clique para abrir o palco de letras sincronizadas (.LRC)">
           <div class="dock-title-row">
-            <strong id="dock-track-title">Selecione uma faixa para ouvir</strong>
+            <strong id="dock-track-title">Selecione uma faixa</strong>
             <span class="dock-lrc-pill" id="dock-lyrics-btn">.LRC</span>
           </div>
-          <div class="dock-lyric-ticker" id="dock-lyric-line">Clique em qualquer música da Biblioteca para monitorar com onda acústica</div>
+          <div class="dock-lyric-ticker" id="dock-lyric-line">Clique em uma música na Biblioteca</div>
         </div>
       </div>
 

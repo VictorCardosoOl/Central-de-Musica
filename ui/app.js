@@ -54,7 +54,6 @@ const App = {
       try {
         return await window.pywebview.api[method](...args);
       } catch (err) {
-        console.error(`[StudioAPI:${method}]`, err);
         const now = Date.now();
         if (method !== "get_snapshot" && now - this._lastApiErrorToastTs > 6000) {
           this._lastApiErrorToastTs = now;
@@ -63,7 +62,25 @@ const App = {
         return null;
       }
     }
-    return null;
+    try {
+      const resp = await fetch("api/rpc", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ method, args }),
+      });
+      if (!resp.ok) return method === "get_snapshot" ? this.state : null;
+      return await resp.json();
+    } catch (_err) {
+      if (method === "get_snapshot") {
+        return this.state;
+      }
+      const now = Date.now();
+      if (now - this._lastApiErrorToastTs > 6000) {
+        this._lastApiErrorToastTs = now;
+        this.showToast(`Servidor ocupado ao executar (${method}). Tente novamente em instantes.`, "warning");
+      }
+      return null;
+    }
   },
 
   init() {
@@ -104,7 +121,7 @@ const App = {
     };
 
     document.addEventListener("visibilitychange", () => {
-      if (!document.hidden && window.pywebview && !this._pollInFlight) {
+      if (!document.hidden && !this._pollInFlight) {
         this.pollSnapshot(false);
       }
     });
@@ -119,11 +136,7 @@ const App = {
       scheduleNextPoll();
     };
 
-    if (window.pywebview) {
-      startPolling();
-    } else {
-      window.addEventListener("pywebviewready", startPolling);
-    }
+    startPolling();
   },
 
   loadFontsDeferred() {
@@ -755,7 +768,13 @@ const App = {
     });
     const opts = QUALITY_OPTIONS[mode] || QUALITY_OPTIONS.musica;
     const sel = document.getElementById("sidebar-quality-select");
-    sel.innerHTML = opts.map((o) => `<option value="${this.esc(o)}">${this.esc(o)}</option>`).join("");
+    const shortLabel = (s) =>
+      String(s)
+        .replace(" — Máxima Compatibilidade", " · Studio")
+        .replace(" (16-bit / 44.1 kHz)", " · 16-bit")
+        .replace(" (Apple Hi-Res)", "")
+        .replace(" (Transparente)", "");
+    sel.innerHTML = opts.map((o) => `<option value="${this.esc(o)}">${this.esc(shortLabel(o))}</option>`).join("");
     sel.value = opts.includes(selectedVal) ? selectedVal : opts[0];
   },
 
@@ -1279,15 +1298,8 @@ const App = {
   restoreSidebarPreference() {
     const shell = document.querySelector(".app-shell");
     const btn = document.getElementById("btn-mobile-menu");
-    if (!shell || window.innerWidth <= 820) return;
-    let collapsed = false;
-    try {
-      collapsed = localStorage.getItem("cs_sidebar_collapsed") === "1";
-    } catch (_) {
-      collapsed = false;
-    }
-    shell.classList.toggle("sidebar-collapsed", collapsed);
-    if (btn) btn.setAttribute("aria-expanded", collapsed ? "false" : "true");
+    if (shell) shell.classList.remove("sidebar-collapsed");
+    if (btn) btn.setAttribute("aria-expanded", "true");
   },
 
   bindViewportScroll() {
@@ -1317,18 +1329,11 @@ const App = {
     const btn = document.getElementById("btn-mobile-menu");
     if (!sidebar) return;
 
+    if (shell) shell.classList.remove("sidebar-collapsed");
     if (window.innerWidth > 820) {
-      if (!shell || forceOpen !== null) return;
-      const shouldCollapse = !shell.classList.contains("sidebar-collapsed");
-      shell.classList.toggle("sidebar-collapsed", shouldCollapse);
-      if (btn) btn.setAttribute("aria-expanded", shouldCollapse ? "false" : "true");
-      try {
-        localStorage.setItem("cs_sidebar_collapsed", shouldCollapse ? "1" : "0");
-      } catch (_) {}
       return;
     }
 
-    if (shell) shell.classList.remove("sidebar-collapsed");
     const wasOpen = sidebar.classList.contains("open");
     const nextOpen = forceOpen === null ? !wasOpen : Boolean(forceOpen);
     sidebar.classList.toggle("open", nextOpen);
@@ -1982,21 +1987,27 @@ const App = {
     const limit = this.libRenderLimit || 120;
     const visibleTracks = sorted.slice(0, limit);
     const cardsHtml = visibleTracks
-      .map((t) => {
+      .map((t, idx) => {
         const refId = this.registerItemRef({
           file_path: t.file_path,
           title: t.title,
           artist: t.artist,
         }, "library");
         const artHtml = t.cover_url
-          ? `<img src="${this.esc(t.cover_url)}" alt="Capa de ${this.esc(t.album)}" width="60" height="60" loading="lazy" decoding="async" /><div class="lib-art-play-ov">${ICONS.play}</div>`
+          ? `<img src="${this.esc(t.cover_url)}" alt="Capa de ${this.esc(t.album)}" width="72" height="72" loading="lazy" decoding="async" /><div class="lib-art-play-ov">${ICONS.play}</div>`
           : `${ICONS.music}<div class="lib-art-play-ov">${ICONS.play}</div>`;
         const isSel = this.selectedLibraryPaths.has(t.file_path);
-        const origBadge = t.origin === "Nacional" ? "NAC" : "INTL";
+        const origLabel = t.origin === "Nacional" ? "NACIONAL" : "INTERNACIONAL";
+        const idxLabel = String(idx + 1).padStart(2, "0");
         const durTxt = t.duration_sec > 0 ? this.fmtSec(t.duration_sec) : "";
-        const techTxt = [durTxt, t.bitrate_kbps > 0 ? `${t.bitrate_kbps}k` : ""].filter(Boolean).join(" • ");
+        const cleanAlbum = (t.album || "Single").replace(new RegExp(`\\s*\\(${t.year}\\)\\s*$`), "");
+        const yearSuffix = t.year ? ` · ${t.year}` : "";
+        const formatShort = /flac/i.test(t.format || "")
+          ? `FLAC · ${t.bitrate_kbps || 1000}k`
+          : `MP3 · ${t.bitrate_kbps || 320}k`;
+
         const extBadge = (t.source_origin === "external" || t.needs_review)
-          ? `<span class="mini-tag warn">Inserida Depois</span>`
+          ? `<span class="mini-tag warn" title="Inserida Depois / Revisão Pendente">Externa</span>`
           : "";
         let covBadge = "";
         if (t.cover_quality === "missing") covBadge = `<span class="mini-tag danger">Sem Capa</span>`;
@@ -2011,35 +2022,45 @@ const App = {
         }
 
         return `
-        <div class="lib-card" data-track-path="${this.esc(t.file_path)}">
-          <input type="checkbox" ${isSel ? "checked" : ""} data-lib-check="${refId}" title="Selecionar para ações em lote ou montar álbum" aria-label="Selecionar ${this.esc(t.title)}" />
-          <div class="lib-art" role="button" tabindex="0" data-action="play-track" data-ref="${refId}" aria-label="Reproduzir ${this.esc(t.title)}">${artHtml}</div>
-          <div class="lib-info">
-            <strong>${this.esc(t.title)}</strong>
-            <span>${this.esc(t.artist)} • ${this.esc(t.album)}${t.year ? ` (${this.esc(t.year)})` : ""}${techTxt ? ` • ${techTxt}` : ""}</span>
-            <div class="lib-pills">
-              <span class="mini-tag">${origBadge}</span>
-              <span class="mini-tag">${this.esc(t.genre || "Pop & Rock")}</span>
-              <span class="mini-tag">${this.esc(t.format)}</span>
-              ${t.has_lrc ? '<span class="mini-tag lrc">LRC</span>' : ""}
-              ${extBadge}
-              ${covBadge}
-              ${dupBadge}
+        <article class="lib-card${isSel ? " is-selected" : ""}" data-track-path="${this.esc(t.file_path)}">
+          <div class="lib-card-top">
+            <div class="lib-art-stage" role="button" tabindex="0" data-action="play-track" data-ref="${refId}" aria-label="Reproduzir ${this.esc(t.title)}">
+              <div class="lib-mini-vinyl" aria-hidden="true"></div>
+              <div class="lib-art">${artHtml}</div>
+            </div>
+            <div class="lib-info">
+              <div class="lib-eyebrow-row">
+                <span class="lib-track-eyebrow">${idxLabel} · ${origLabel}${this.esc(yearSuffix)}</span>
+                <label class="lib-check-wrap" title="Selecionar para ações em lote ou montar álbum">
+                  <input type="checkbox" class="lib-select-chk" ${isSel ? "checked" : ""} data-lib-check="${refId}" aria-label="Selecionar ${this.esc(t.title)}" />
+                </label>
+              </div>
+              <strong class="lib-track-title" title="${this.esc(t.title)}">${this.esc(t.title)}</strong>
+              <span class="lib-track-sub" title="${this.esc(t.artist)} — ${this.esc(cleanAlbum)}">${this.esc(t.artist)} <em class="lib-sub-sep">—</em> ${this.esc(cleanAlbum)}</span>
             </div>
           </div>
+
+          <div class="lib-pills">
+            <span class="mini-tag genre-tag">${this.esc(t.genre || "Pop & Rock")}</span>
+            <span class="mini-tag spec-tag">${this.esc(formatShort)}</span>
+            ${durTxt ? `<span class="mini-tag dur-tag">${this.esc(durTxt)}</span>` : ""}
+            ${t.has_lrc ? '<span class="mini-tag lrc">.LRC</span>' : ""}
+            ${extBadge}
+            ${covBadge}
+            ${dupBadge}
+          </div>
+
           <div class="lib-btns">
-            <button type="button" class="btn btn-xs btn-primary" data-action="play-track" data-ref="${refId}">${ICONS.play}<span>Ouvir</span></button>
-            <div style="display:flex;gap:4px;">
+            <button type="button" class="btn btn-xs btn-primary lib-play-cta" data-action="play-track" data-ref="${refId}">${ICONS.play}<span>Ouvir</span></button>
+            <div class="lib-action-cluster">
               <button type="button" class="btn btn-xs btn-soft" data-action="edit-lib-track" data-ref="${refId}" title="Editar Ficha, Auto-Completar e Capa 1:1">Editar</button>
-              <button type="button" class="btn btn-xs btn-subtle" data-action="inspect-track" data-ref="${refId}" title="Inspecionar Tags">Tags</button>
-              <button type="button" class="btn btn-xs btn-subtle" data-action="open-spectrogram" data-ref="${refId}" title="Espectrograma 20kHz">20kHz</button>
-            </div>
-            <div style="display:flex;gap:4px;">
-              <button type="button" class="btn btn-xs btn-subtle" data-action="reveal-track" data-ref="${refId}" title="Mostrar arquivo na pasta" aria-label="Mostrar ${this.esc(t.title)} na pasta">${ICONS.folder}</button>
-              <button type="button" class="btn btn-xs btn-danger-ghost" data-action="delete-track" data-ref="${refId}" title="Apagar arquivo da biblioteca" aria-label="Excluir ${this.esc(t.title)}">${ICONS.trash}</button>
+              <button type="button" class="btn btn-xs btn-subtle" data-action="inspect-track" data-ref="${refId}" title="Inspecionar Tags ID3v2.4">Tags</button>
+              <button type="button" class="btn btn-xs btn-subtle" data-action="open-spectrogram" data-ref="${refId}" title="Espectrograma Acústico 20kHz">20kHz</button>
+              <button type="button" class="btn btn-xs btn-subtle lib-icon-action" data-action="reveal-track" data-ref="${refId}" title="Mostrar arquivo na pasta" aria-label="Mostrar ${this.esc(t.title)} na pasta">${ICONS.folder}</button>
+              <button type="button" class="btn btn-xs btn-danger-ghost lib-icon-action" data-action="delete-track" data-ref="${refId}" title="Apagar arquivo da biblioteca" aria-label="Excluir ${this.esc(t.title)}">${ICONS.trash}</button>
             </div>
           </div>
-        </div>`;
+        </article>`;
       })
       .join("");
     const loadMoreHtml = sorted.length > visibleTracks.length
@@ -2060,6 +2081,11 @@ const App = {
     if (checked) this.selectedLibraryPaths.add(filePath);
     else this.selectedLibraryPaths.delete(filePath);
     this.updateLibraryBatchBar();
+    document.querySelectorAll(".lib-card").forEach((card) => {
+      if (card.getAttribute("data-track-path") === filePath) {
+        card.classList.toggle("is-selected", !!checked);
+      }
+    });
   },
 
   clearLibrarySelection() {
