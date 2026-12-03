@@ -418,7 +418,12 @@ const App = {
     const item = refId ? this._actionItems.get(refId) : null;
 
     switch (action) {
-      case "switch-view": this.switchView(target.dataset.view); break;
+      case "switch-view":
+        this.switchView(target.dataset.view);
+        if (target.dataset.libScope) {
+          this.setLibraryFilter(target.dataset.libScope);
+        }
+        break;
       case "nav-back": this.navigateHistory(-1); break;
       case "nav-forward": this.navigateHistory(1); break;
       case "breadcrumb-parent": this.onBreadcrumbParentClick(); break;
@@ -592,7 +597,8 @@ const App = {
       metaTheme.setAttribute("content", themeColors[activeTheme] || "#0F1F18");
     }
     const libCnt = snap.library_count || 0;
-    document.getElementById("nav-lib-count").textContent = libCnt;
+    const navLibCount = document.getElementById("nav-lib-count");
+    if (navLibCount) navLibCount.textContent = libCnt;
     const mobLibCount = document.getElementById("mob-lib-count");
     if (mobLibCount) mobLibCount.textContent = libCnt;
     const queuePendingCnt = snap.collection && Array.isArray(snap.collection.items)
@@ -640,11 +646,13 @@ const App = {
     }
 
     const badgeEl = document.getElementById("topbar-badge");
-    badgeEl.textContent = snap.status.badge || "PRONTO";
-    badgeEl.className = "status-pill";
-    if (snap.status.kind === "success") badgeEl.classList.add("is-success");
-    else if (snap.status.kind === "warning") badgeEl.classList.add("is-warning");
-    else if (snap.status.kind === "error") badgeEl.classList.add("is-error");
+    if (badgeEl) {
+      badgeEl.textContent = snap.status.badge || "PRONTO";
+      badgeEl.className = "status-pill";
+      if (snap.status.kind === "success") badgeEl.classList.add("is-success");
+      else if (snap.status.kind === "warning") badgeEl.classList.add("is-warning");
+      else if (snap.status.kind === "error") badgeEl.classList.add("is-error");
+    }
 
     document.getElementById("dock-status-text").textContent = snap.status.text || "";
     const pct = Math.round((snap.status.progress || 0) * 100);
@@ -1828,7 +1836,8 @@ const App = {
   async syncLibraryNow() {
     const res = await this.api("sync_library");
     if (res && res.ok) {
-      document.getElementById("nav-lib-count").textContent = res.library_count || 0;
+      const navLibCount = document.getElementById("nav-lib-count");
+      if (navLibCount) navLibCount.textContent = res.library_count || 0;
     }
     await this.loadLibrary(false);
   },
@@ -1847,7 +1856,8 @@ const App = {
     if (res && res.ok) {
       this.selectedLibraryPaths.delete(filePath);
       this.updateLibraryBatchBar();
-      document.getElementById("nav-lib-count").textContent = res.library_count || 0;
+      const navLibCount = document.getElementById("nav-lib-count");
+      if (navLibCount) navLibCount.textContent = res.library_count || 0;
       await this.loadLibrary(false);
       if (this.activeView === "manager") {
         await this.loadDuplicatesAndVersions(true);
