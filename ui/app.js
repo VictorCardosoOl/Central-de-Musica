@@ -145,7 +145,7 @@ const App = {
     }
     const link = document.createElement("link");
     link.rel = "stylesheet";
-    link.href = "https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Syne:wght@700;800&display=swap";
+    link.href = "https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700&display=swap";
     document.head.appendChild(link);
   },
 
@@ -286,9 +286,12 @@ const App = {
     document.getElementById("cfg-complexity").addEventListener("change", (e) => {
       this.saveSetting("ui_complexity", e.target.value);
     });
-    document.getElementById("cfg-theme").addEventListener("change", (e) => {
-      this.changeTheme(e.target.value);
-    });
+    const cfgThemeEl = document.getElementById("cfg-theme");
+    if (cfgThemeEl) {
+      cfgThemeEl.addEventListener("change", (e) => {
+        this.changeTheme(e.target.value);
+      });
+    }
     document.getElementById("cfg-folder").addEventListener("change", (e) => {
       this.saveSetting("download_folder", e.target.value);
     });
@@ -589,12 +592,10 @@ const App = {
 
     (snap.toasts || []).forEach((t) => this.showToast(t.message, t.kind));
 
-    const activeTheme = snap.settings.theme_palette || "alabaster";
-    document.documentElement.setAttribute("data-theme", activeTheme);
+    document.documentElement.setAttribute("data-theme", "alabaster");
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) {
-      const themeColors = { alabaster: "#0F1F18", crystal: "#0A1410", editorial: "#13261E" };
-      metaTheme.setAttribute("content", themeColors[activeTheme] || "#0F1F18");
+      metaTheme.setAttribute("content", "#F4F3F0");
     }
     const libCnt = snap.library_count || 0;
     const navLibCount = document.getElementById("nav-lib-count");
@@ -728,7 +729,8 @@ const App = {
     document.getElementById("sw-clipboard").checked = !!s.clipboard_watch;
     document.getElementById("sw-autotag-cd").checked = !!s.auto_watch_external_files;
     document.getElementById("cfg-complexity").value = s.ui_complexity || "Simples";
-    document.getElementById("cfg-theme").value = s.theme_palette || "alabaster";
+    const cfgThemeEl = document.getElementById("cfg-theme");
+    if (cfgThemeEl) cfgThemeEl.value = "alabaster";
     document.getElementById("cfg-folder").value = s.download_folder || "";
     document.getElementById("cfg-workers").value = String(s.parallel_workers || 2);
     document.getElementById("cfg-cookies").value = s.cookies_file || "";
@@ -1511,16 +1513,7 @@ const App = {
   },
 
   async cycleTheme() {
-    const order = ["alabaster", "crystal", "editorial"];
-    const labels = {
-      alabaster: "Estúdio Esmeralda",
-      crystal: "Obsidiana Noturna",
-      editorial: "Porcelana Editorial",
-    };
-    const curr = document.documentElement.getAttribute("data-theme") || "alabaster";
-    const next = order[(order.indexOf(curr) + 1) % order.length];
-    await this.changeTheme(next);
-    this.showToast(`Tema visual: ${labels[next] || next}`, "info");
+    await this.changeTheme("alabaster");
   },
 
   async toggleClipboardWatch() {
@@ -1643,16 +1636,13 @@ const App = {
     await this.api("update_settings", partial);
   },
 
-  async changeTheme(themeKey) {
-    document.documentElement.setAttribute("data-theme", themeKey);
+  async changeTheme() {
+    document.documentElement.setAttribute("data-theme", "alabaster");
     const sel = document.getElementById("cfg-theme");
-    if (sel) sel.value = themeKey;
+    if (sel) sel.value = "alabaster";
     const metaTheme = document.getElementById("meta-theme-color");
-    if (metaTheme) {
-      const themeColors = { alabaster: "#0F1F18", crystal: "#0A1410", editorial: "#13261E" };
-      metaTheme.setAttribute("content", themeColors[themeKey] || "#0F1F18");
-    }
-    await this.api("update_settings", { theme_palette: themeKey });
+    if (metaTheme) metaTheme.setAttribute("content", "#F4F3F0");
+    await this.api("update_settings", { theme_palette: "alabaster" });
   },
 
   onOmniboxFocus() {
@@ -2406,5 +2396,27 @@ const App = {
 };
 
 Object.assign(App, window.StudioAudioMixin || {}, window.StudioModalsMixin || {}, window.StudioManagerMixin || {});
+
+// Spherical Deep Petrol -> White hover orb tracker for capsule buttons
+const GRADIENT_HOVER_SEL = ".btn, .stage-tab, .cmd-trigger, .ghost-icon-btn, .nav-btn, .seg-btn, .pill-tab, .eq-preset-pill, .scroll-top-btn";
+const WIDE_SPHERE_SEL = ".nav-btn, .cmd-trigger";
+const updateButtonHoverOrigin = (e) => {
+  const el = e.target && e.target.closest ? e.target.closest(GRADIENT_HOVER_SEL) : null;
+  if (!el) return;
+  const r = el.getBoundingClientRect();
+  if (!r.width || !r.height) return;
+  const rx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
+  const ry = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
+  if (el.matches(WIDE_SPHERE_SEL)) {
+    el.style.setProperty("--hx", `${(rx * 100).toFixed(1)}%`);
+    el.style.setProperty("--hy", `${(ry * 100).toFixed(1)}%`);
+  } else {
+    // Keep dark petrol sphere core gliding smoothly near the label while extremities fade to pure white
+    el.style.setProperty("--hx", `${(28 + rx * 44).toFixed(1)}%`);
+    el.style.setProperty("--hy", `${(28 + ry * 44).toFixed(1)}%`);
+  }
+};
+document.addEventListener("pointerenter", updateButtonHoverOrigin, true);
+document.addEventListener("pointermove", updateButtonHoverOrigin, { passive: true });
 
 document.addEventListener("DOMContentLoaded", () => App.init());

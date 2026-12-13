@@ -888,7 +888,8 @@ app.post("/api/rpc", (req, res) => {
   }
 });
 
-// Serve static frontend files from /ui and /public
+// Serve generated visual textures and static frontend files from /src/assets, /ui, and /public
+app.use("/src/assets", express.static(path.join(__dirname, "src", "assets")));
 app.use(express.static(path.join(__dirname, "ui")));
 app.use(express.static(path.join(__dirname, "public")));
 

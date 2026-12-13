@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#0F1F18" id="meta-theme-color" />
+  <meta name="theme-color" content="#F4F3F0" id="meta-theme-color" />
   <meta name="application-name" content="Central Studio" />
   <meta name="robots" content="index, follow" />
   <meta name="description" content="Central Studio — Baixe músicas e playlists, organize sua biblioteca por artista e álbum e complete capas 1:1 e letras sincronizadas automaticamente." />
@@ -144,9 +144,6 @@
             <span>Buscar ação ou música...</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <button type="button" class="ghost-icon-btn" id="btn-quick-theme" data-action="cycle-theme" title="Alternar tema visual" aria-label="Alternar tema visual">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2"/><path d="M12 20v2"/><path d="m4.93 4.93 1.41 1.41"/><path d="m17.66 17.66 1.41 1.41"/><path d="M2 12h2"/><path d="M20 12h2"/><path d="m6.34 17.66-1.41 1.41"/><path d="m19.07 4.93-1.41 1.41"/></svg>
-          </button>
           <button type="button" class="ghost-icon-btn" data-action="open-library-folder" title="Abrir Pasta da Biblioteca no Explorer" aria-label="Abrir pasta da biblioteca no Explorer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           </button>
@@ -268,48 +265,26 @@
             </div>
           </div>
 
-          <!-- PALCO EDITORIAL + VINIL COM LUVA TRANSLÚCIDA -->
+          <!-- HERO EDITORIAL ASSIMÉTRICO: TIPOGRAFIA OBSIDIANA SOBRE VÉU ALABASTRO À ESQUERDA + AURA AZUL PETRÓLEO GRANULADA À DIREITA -->
           <div class="empty-hero" id="home-empty-state">
-            <!-- COLUNA ESQUERDA: VINIL MEIO-CORTE COM ARCO ORBITAL E LUVA TRANSLÚCIDA -->
-            <div class="saviom-vinyl-showcase" aria-hidden="true">
-              <div class="saviom-orbit-ring">
-                <span class="saviom-orbit-dot"></span>
-              </div>
-              <div class="saviom-vinyl-disc">
-                <div class="saviom-vinyl-grooves"></div>
-                <div class="saviom-vinyl-center">
-                  <div class="saviom-eq-bars">
-                    <span></span><span></span><span></span><span></span><span></span>
-                  </div>
-                </div>
-                <div class="saviom-vinyl-track-tag">01. CENTRAL STUDIO</div>
-              </div>
-              <div class="vellum-frosted-sleeve">
-                <div class="vellum-top-row">
-                  <span class="vellum-brand">CS²</span>
-                  <span class="vellum-dots">⋮</span>
-                </div>
-                <div class="vellum-watermark">STUDIO</div>
-                <div class="vellum-specs-box">
-                  <span>CURADORIA · HI-FI STUDIO</span>
-                  <span>FORMATO: FLAC / 320 KBPS</span>
-                  <span>CAPA: 1000×1000 1:1</span>
-                  <span>VOLUME: -14.0 LUFS</span>
-                </div>
-                <div class="vellum-bottom-line"></div>
-              </div>
-            </div>
+            <div class="hero-petrol-aura" aria-hidden="true"></div>
 
-            <!-- COLUNA DIREITA: TIPOGRAFIA EDITORIAL DELICADA + ATALHOS DE CURADORIA -->
+            <!-- COLUNA ESQUERDA: TIPOGRAFIA EDITORIAL + ATALHOS DE CURADORIA (CONTRASTE MÁXIMO SOBRE #F4F3F0) -->
             <div class="saviom-editorial-col">
               <div class="saviom-headline-block">
-                <span class="saviom-eyebrow-pill">Arquivo Fonográfico · Hi-Fi Studio</span>
+                <div class="editorial-kicker-row">
+                  <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+                  <span class="saviom-eyebrow-pill">Arquivo Fonográfico · Hi-Fi Studio</span>
+                </div>
                 <h2 class="saviom-giant-title">Central <em>Studio</em></h2>
                 <p class="saviom-genre-sub">Curadoria fonográfica com capas 1:1 em alta definição, letras sincronizadas .LRC e masterização acústica EBU R128.</p>
               </div>
 
               <div class="saviom-tracklist-section">
-                <div class="saviom-section-kicker">Atalhos &amp; Captura</div>
+                <div class="editorial-section-divider">
+                  <span class="editorial-index">01 — Atalhos &amp; Captura</span>
+                  <span class="editorial-line" aria-hidden="true"></span>
+                </div>
                 <div class="bento-quick-grid">
                   <button type="button" class="quick-tile" data-action="paste-omnibox">
                     <span class="saviom-track-idx">01</span>
@@ -332,7 +307,7 @@
                       <strong>Pesquisar pelo nome</strong>
                       <span>Busca direta por artista e faixa no catálogo oficial</span>
                     </div>
-                    <span class="saviom-track-dur">320k · FLAC</span>
+                    <span class="saviom-track-dur">320K · FLAC</span>
                   </button>
 
                   <button type="button" class="quick-tile" data-action="pick-cd-folder">
@@ -344,9 +319,38 @@
                       <strong>Organizar CD ou pasta do PC</strong>
                       <span>Aplica tags oficiais ID3v2.4, capa 1000px e letras .LRC</span>
                     </div>
-                    <span class="saviom-track-dur">ID3v2.4</span>
+                    <span class="saviom-track-dur">ID3V2.4</span>
                   </button>
                 </div>
+              </div>
+            </div>
+
+            <!-- COLUNA DIREITA: VINIL MEIO-CORTE + LUVA ARQUIVÍSTICA SOBRE A AURA AZUL PETRÓLEO -->
+            <div class="saviom-vinyl-showcase" aria-hidden="true">
+              <div class="saviom-orbit-ring">
+                <span class="saviom-orbit-dot"></span>
+              </div>
+              <div class="saviom-vinyl-disc">
+                <div class="saviom-vinyl-grooves"></div>
+                <div class="saviom-vinyl-center">
+                  <div class="saviom-eq-bars">
+                    <span></span><span></span><span></span><span></span><span></span>
+                  </div>
+                </div>
+                <div class="saviom-vinyl-track-tag">01. CENTRAL STUDIO</div>
+              </div>
+              <div class="vellum-frosted-sleeve">
+                <div class="vellum-top-row">
+                  <span class="vellum-brand">CS²</span>
+                  <span class="petrol-tri-dots sm" aria-hidden="true"><i></i><i></i><i></i></span>
+                </div>
+                <div class="vellum-specs-box">
+                  <span>CURADORIA · HI-FI STUDIO</span>
+                  <span>FORMATO: FLAC / 320 KBPS</span>
+                  <span>CAPA: 1000×1000 1:1</span>
+                  <span>VOLUME: -14.0 LUFS</span>
+                </div>
+                <div class="vellum-bottom-line"></div>
               </div>
             </div>
           </div>
@@ -419,8 +423,13 @@
           </div>
         </section>
 
-        <!-- VISTA 2: MINHA BIBLIOTECA (FLUID MONOCHROME CATALOG) -->
+        <!-- VISTA 2: MINHA BIBLIOTECA (ARCHIVAL EDITORIAL CATALOG) -->
         <section class="view" id="view-library">
+          <div class="editorial-section-divider view-section-head">
+            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="editorial-index">01 — Índice do Acervo</span>
+            <span class="editorial-line" aria-hidden="true"></span>
+          </div>
           <!-- FAIXA FLUIDA DE MÉTRICAS DO ACERVO -->
           <div class="lib-kpi-strip" id="lib-kpi-strip">
             <button type="button" class="lib-kpi-chip active" data-action="set-lib-filter" data-filter="all">
@@ -524,8 +533,13 @@
           <div class="library-grid" id="library-container"></div>
         </section>
 
-        <!-- VISTA 2B: CURADORIA FLUIDA DA BIBLIOTECA & MONTADOR DE ÁLBUNS -->
+        <!-- VISTA 2B: CURADORIA DA BIBLIOTECA & MONTADOR DE ÁLBUNS -->
         <section class="view" id="view-manager">
+          <div class="editorial-section-divider view-section-head">
+            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="editorial-index">01 — Curadoria &amp; Organização</span>
+            <span class="editorial-line" aria-hidden="true"></span>
+          </div>
           <div class="manager-header-card">
             <div class="mgr-topbar">
               <div class="manager-subtabs" role="tablist" aria-label="Ferramentas de gestão">
@@ -696,9 +710,15 @@
 
         <!-- VISTA 3: AJUSTES & ENGENHARIA DSP -->
         <section class="view" id="view-settings">
+          <div class="editorial-section-divider view-section-head">
+            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="editorial-index">01 — Ajustes &amp; Engenharia DSP</span>
+            <span class="editorial-line" aria-hidden="true"></span>
+          </div>
           <div class="settings-grid">
-            <div class="panel-card">
-              <h2>Aparência &amp; Modo de Linguagem</h2>
+            <div class="panel-card featured-card">
+              <div class="editorial-card-kicker">01 — Interface &amp; Diagnóstico</div>
+              <h2>Modo de Linguagem &amp; Integridade</h2>
               <p class="muted-sm">Alterne entre interface simplificada ou parâmetros técnicos de estúdio (ID3v2.4, LUFS e ISRC).</p>
               <div class="form-row">
                 <label for="cfg-complexity">Modo da Interface</label>
@@ -707,23 +727,16 @@
                   <option value="Avançado">Modo Avançado (Técnico / DJ)</option>
                 </select>
               </div>
-              <div class="form-row">
-                <label for="cfg-theme">Tema Visual</label>
-                <select id="cfg-theme" class="modern-select">
-                  <option value="alabaster">Monocromático Claro (Branco &amp; Preto)</option>
-                  <option value="crystal">Monocromático Escuro (Obsidiana &amp; Branco)</option>
-                  <option value="editorial">Editorial Grafite (Papel &amp; Tinta)</option>
-                </select>
-              </div>
-              <div class="form-row toolbar-actions" style="margin-top:14px;">
-                <button type="button" class="btn btn-subtle btn-sm" data-action="open-system-diagnostics">Verificar Saúde do Sistema (FFmpeg / Banco / Rede)</button>
+              <div class="form-row toolbar-actions" style="margin-top:10px;">
+                <button type="button" class="btn btn-subtle btn-sm" data-action="open-system-diagnostics">Verificar Saúde do Sistema</button>
                 <button type="button" class="btn btn-soft btn-sm" data-action="export-diagnostics-bundle">Exportar Diagnóstico (.zip)</button>
                 <button type="button" class="btn btn-subtle btn-sm" data-action="check-updates">Verificar Atualizações</button>
               </div>
             </div>
 
             <div class="panel-card">
-              <h2>Biblioteca, Pastas &amp; Desempenho</h2>
+              <div class="editorial-card-kicker">02 — Biblioteca &amp; Desempenho</div>
+              <h2>Pastas &amp; Masterização</h2>
               <div class="form-row">
                 <label for="cfg-folder">Pasta Raiz da Biblioteca</label>
                 <div class="inline-form">
@@ -746,7 +759,8 @@
             </div>
 
             <div class="panel-card span-2">
-              <h2>Automação &amp; Processamento DSP</h2>
+              <div class="editorial-card-kicker">03 — Automação &amp; Processamento DSP</div>
+              <h2>Fluxo Automático &amp; Normalização Acústica</h2>
               <div class="settings-automation-bar">
                 <label class="toggle-row">
                   <span>Monitorar área de transferência (Ctrl+C) para links do YouTube</span>
@@ -763,7 +777,8 @@
             </div>
 
             <div class="panel-card span-2 advanced-only">
-              <h2>Rede, Autenticação &amp; Legendas</h2>
+              <div class="editorial-card-kicker">04 — Rede &amp; Autenticação</div>
+              <h2>Cookies, Proxy &amp; Legendas</h2>
               <div class="two-col-grid">
                 <div class="form-row">
                   <label for="cfg-cookies">Arquivo Cookies.txt (Vídeos +18 / Playlists Não-Listadas)</label>
@@ -780,6 +795,22 @@
             </div>
           </div>
         </section>
+
+        <!-- RODAPÉ EDITORIAL FULL-BLEED COM HORIZONTE GRANULADO AZUL PETRÓLEO -->
+        <footer class="editorial-footer" aria-label="Colofão Central Studio">
+          <div class="editorial-footer-horizon" aria-hidden="true"></div>
+          <div class="editorial-footer-inner">
+            <div class="editorial-footer-brand">
+              <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <strong>Central Studio</strong>
+              <span class="editorial-footer-sep" aria-hidden="true">·</span>
+              <span>Arquivo Fonográfico &amp; Masterização EBU R128</span>
+            </div>
+            <div class="editorial-footer-meta">
+              <span>ID3V2.4 · 1000×1000 1:1 · .LRC</span>
+            </div>
+          </div>
+        </footer>
       </main>
       <button type="button" class="scroll-top-btn hidden" id="btn-scroll-top" data-action="scroll-to-top" title="Voltar ao topo" aria-label="Voltar ao topo">
         <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
