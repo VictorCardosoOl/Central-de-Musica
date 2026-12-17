@@ -1,4 +1,5 @@
 import express from "express";
+import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import {
@@ -42,25 +43,39 @@ function buildAmbientChordWavBuffer(durationSec = 24, sampleRate = 22050): Buffe
   buf.writeUInt32LE(dataSize, 40);
 
   const chords = [
-    [220.0, 261.63, 329.63, 392.0], // Am7
-    [174.61, 220.0, 261.63, 349.23], // Fmaj7
-    [130.81, 196.0, 261.63, 329.63], // Cmaj7
-    [146.83, 220.0, 293.66, 369.99], // D7
+    { bass: 82.41, notes: [220.0, 261.63, 329.63, 392.0], shimmer: 1760.0 },
+    { bass: 87.31, notes: [174.61, 220.0, 261.63, 349.23], shimmer: 1567.98 },
+    { bass: 65.41, notes: [130.81, 196.0, 261.63, 329.63], shimmer: 2093.0 },
+    { bass: 73.42, notes: [146.83, 220.0, 293.66, 369.99], shimmer: 2349.32 },
   ];
 
   for (let i = 0; i < numSamples; i++) {
     const t = i / sampleRate;
     const chordIdx = Math.floor(t / 6) % chords.length;
-    const freqs = chords[chordIdx];
-    const env = Math.min(1, (t % 6) / 0.25) * Math.min(1, (6 - (t % 6)) / 0.35);
-    const pulse = 0.72 + 0.28 * Math.sin(2 * Math.PI * 2.0 * t);
+    const chord = chords[chordIdx];
+    const env = Math.min(1, (t % 6) / 0.22) * Math.min(1, (6 - (t % 6)) / 0.3);
+    const beatPhase = (t * 2.0) % 1;
+    const kickEnv = Math.exp(-beatPhase * 8.5);
+    const pulse = 0.68 + 0.32 * Math.sin(2 * Math.PI * 1.8 * t);
     let sample = 0;
-    for (const f of freqs) {
-      sample += Math.sin(2 * Math.PI * f * t) * 0.22;
-      sample += Math.sin(2 * Math.PI * (f * 2) * t) * 0.05;
+    // Sub-bass & rhythmic warmth (65–180 Hz)
+    sample += Math.sin(2 * Math.PI * chord.bass * t) * (0.24 + 0.14 * kickEnv);
+    sample += Math.sin(2 * Math.PI * (chord.bass * 2) * t) * 0.1;
+    // Lush mid-range chord voicings + 2nd & 3rd harmonics
+    for (const f of chord.notes) {
+      sample += Math.sin(2 * Math.PI * f * t) * 0.16;
+      sample += Math.sin(2 * Math.PI * (f * 2) * t) * 0.065;
+      sample += Math.sin(2 * Math.PI * (f * 3) * t) * 0.032;
     }
+    // Delicate upper-air shimmer (1.5 kHz – 6.4 kHz) for balanced full-band FFT motion
+    const arpPulse = 0.5 + 0.5 * Math.sin(2 * Math.PI * 3.5 * t);
+    const airPulse = 0.5 + 0.5 * Math.cos(2 * Math.PI * 2.4 * t);
+    sample += Math.sin(2 * Math.PI * chord.shimmer * t) * 0.042 * arpPulse;
+    sample += Math.sin(2 * Math.PI * (chord.shimmer * 1.95) * t) * 0.03 * airPulse;
+    sample += Math.sin(2 * Math.PI * (chord.shimmer * 2.72) * t) * 0.022 * (1 - arpPulse * 0.35);
+
     const val = Math.max(-1, Math.min(1, sample * env * pulse));
-    buf.writeInt16LE(Math.floor(val * 24000), 44 + i * 2);
+    buf.writeInt16LE(Math.floor(val * 24500), 44 + i * 2);
   }
   return buf;
 }
@@ -104,6 +119,16 @@ const initialTracks: LibraryTrack[] = [
     source_origin: "download",
     needs_review: false,
     exists: true,
+    publisher: "EMI-Odeon",
+    copyright: "℗ 1986 EMI-Odeon Brasil",
+    track_number: "06/12",
+    disc_number: "1/1",
+    encoder: "Central Studio EBU R128 · LAME 3.100",
+    comment: "Masterização arquivística -14.0 LUFS",
+    custom_txxx: [
+      { desc: "REPLAYGAIN_TRACK_GAIN", value: "-1.42 dB" },
+      { desc: "CATALOGNUMBER", value: "EMI-064-422972" },
+    ],
     duplicate_flag: null,
   },
   {
@@ -135,6 +160,16 @@ const initialTracks: LibraryTrack[] = [
     source_origin: "download",
     needs_review: false,
     exists: true,
+    publisher: "Columbia / Daft Life",
+    copyright: "℗ 2013 Daft Life Limited",
+    track_number: "05/13",
+    disc_number: "1/1",
+    encoder: "FLAC 1.4.3 · 16-bit 44.1 kHz",
+    comment: "Edição Lossless verificada (cutoff > 21 kHz)",
+    custom_txxx: [
+      { desc: "REPLAYGAIN_TRACK_GAIN", value: "-2.18 dB" },
+      { desc: "ACOUSTID_STATUS", value: "VERIFIED_LOSSLESS" },
+    ],
     duplicate_flag: null,
   },
   {
@@ -163,6 +198,16 @@ const initialTracks: LibraryTrack[] = [
     source_origin: "download",
     needs_review: false,
     exists: true,
+    publisher: "Sony Music Brasil",
+    copyright: "℗ 1989 CBS / Sony Music",
+    track_number: "01/10",
+    disc_number: "1/1",
+    encoder: "Central Studio EBU R128 · LAME 3.100",
+    comment: "Acervo MPB · Capa 1:1 restaurada",
+    custom_txxx: [
+      { desc: "REPLAYGAIN_TRACK_GAIN", value: "-0.85 dB" },
+      { desc: "RELEASECOUNTRY", value: "BR" },
+    ],
     duplicate_flag: null,
   },
   {
@@ -191,6 +236,16 @@ const initialTracks: LibraryTrack[] = [
     source_origin: "external",
     needs_review: true,
     exists: true,
+    publisher: "Domino Recording Co.",
+    copyright: "℗ 2013 Domino Recording Co. Ltd.",
+    track_number: "01/12",
+    disc_number: "1/1",
+    encoder: "LAME 3.100 CBR 320",
+    comment: "Aguardando letra sincronizada .LRC",
+    custom_txxx: [
+      { desc: "REPLAYGAIN_TRACK_GAIN", value: "-1.95 dB" },
+      { desc: "CATALOGNUMBER", value: "WIGLP317" },
+    ],
     duplicate_flag: null,
   },
 ];
@@ -599,15 +654,18 @@ app.post("/api/rpc", (req, res) => {
       pushToast("Biblioteca sincronizada com Músicas\\CentralDeMusica!", "success");
       return res.json({ ok: true, library_count: studioState.library.length });
 
+    case "prepare_stream":
     case "prepare_playback": {
       const filePath = String(args[0] || "");
       const track =
         studioState.library.find((t) => t.file_path === filePath) || studioState.library[0];
       const lrcRaw = (track && track.synced_lyrics) || DEFAULT_LRC;
       const synced = parseLrcLines(lrcRaw);
+      const streamUrl = `/api/audio/stream?track=${encodeURIComponent(filePath)}`;
       return res.json({
         ok: true,
-        url: `/api/audio/stream?track=${encodeURIComponent(filePath)}`,
+        url: streamUrl,
+        stream_url: streamUrl,
         title: track ? track.title : "Studio Monitor Session",
         artist: track ? track.artist : "Central Studio",
         cover_url:
@@ -629,6 +687,7 @@ app.post("/api/rpc", (req, res) => {
       });
     }
 
+    case "autocomplete_staging_item":
     case "autocomplete_track_metadata": {
       const [, artist, title] = args;
       const origin = inferOriginFromArtist(String(artist || ""), String(title || ""));
@@ -655,6 +714,7 @@ app.post("/api/rpc", (req, res) => {
       });
     }
 
+    case "fetch_staging_lyrics":
     case "fetch_track_lyrics":
       return res.json({
         ok: true,
@@ -665,14 +725,30 @@ app.post("/api/rpc", (req, res) => {
     case "save_track_metadata": {
       const [filePath, payload] = args;
       const track = studioState.library.find((t) => t.file_path === filePath);
-      if (track && payload) {
-        Object.assign(track, payload, {
-          has_lrc: Boolean(payload.synced_lyrics),
+      if (!track) {
+        return res.json({ ok: false, error: "Faixa não encontrada na biblioteca." });
+      }
+      if (payload && typeof payload === "object") {
+        const sanitized: Record<string, any> = { ...payload };
+        if (Array.isArray(payload.custom_txxx)) {
+          sanitized.custom_txxx = payload.custom_txxx
+            .filter((f: any) => f && String(f.desc || "").trim().length > 0)
+            .map((f: any) => ({
+              desc: String(f.desc).trim().toUpperCase().replace(/\s+/g, "_"),
+              value: String(f.value ?? "").trim(),
+            }));
+        }
+        const nextHasLrc =
+          typeof payload.synced_lyrics === "string"
+            ? Boolean(payload.synced_lyrics.trim())
+            : track.has_lrc;
+        Object.assign(track, sanitized, {
+          has_lrc: nextHasLrc,
           needs_review: false,
         });
       }
-      pushToast("Metadados ID3v2.4, letra .LRC e capa 1:1 salvos no arquivo!", "success");
-      return res.json({ ok: true });
+      pushToast("Metadados ID3v2.4 gravados com sucesso no arquivo!", "success");
+      return res.json({ ok: true, track });
     }
 
     case "delete_track": {
@@ -686,26 +762,40 @@ app.post("/api/rpc", (req, res) => {
       const filePath = String(args[0] || "");
       const track =
         studioState.library.find((t) => t.file_path === filePath) || studioState.library[0];
+      const tags: Record<string, string> = {
+        "TIT2 (Título)": track?.title || "",
+        "TPE1 (Artista)": track?.artist || "",
+        "TPE2 (Artista do Álbum)": track?.album_artist || "",
+        "TALB (Álbum)": track?.album || "",
+        "TCOM (Compositor)": track?.composer || "",
+        "TDRC (Ano)": track?.year || "",
+        "TDOR (Ano Original)": track?.orig_year || "",
+        "TCON (Gênero)": track?.genre || "",
+        "TSRC (ISRC)": track?.isrc || "",
+        "TBPM (BPM)": track?.bpm || "120",
+        "TKEY (Tom / Camelot)": track?.key || "Am (8A)",
+        "TRCK (Faixa)": track?.track_number || "01/01",
+        "TPOS (Disco)": track?.disc_number || "1/1",
+        "TPUB (Selo / Gravadora)": track?.publisher || "",
+        "TCOP (Copyright)": track?.copyright || "",
+        "TENC (Codificador)": track?.encoder || "Central Studio EBU R128",
+        "COMM (Nota Arquivística)": track?.comment || "",
+        "APIC (Capa Embutida)": `${track?.cover_dims || "1000×1000"} (1:1 Square JPEG)`,
+        "USLT / SYLT (.LRC)": track?.has_lrc ? "Sincronizada Embutida" : "Ausente",
+        "Integrado LUFS": "-14.0 LUFS (True-Peak -1.0 dBTP)",
+      };
+      if (track?.custom_txxx?.length) {
+        for (const frame of track.custom_txxx) {
+          tags[`TXXX:${frame.desc}`] = frame.value;
+        }
+      }
       return res.json({
         ok: true,
         report: {
           standard: "ID3v2.4 + EBU R128",
           format: track ? track.format : "MP3 320 kbps",
           file_name: track ? track.file_name : "track.mp3",
-          tags: {
-            "TIT2 (Título)": track?.title || "",
-            "TPE1 (Artista)": track?.artist || "",
-            "TALB (Álbum)": track?.album || "",
-            "TCOM (Compositor)": track?.composer || "",
-            "TDRC (Ano)": track?.year || "",
-            "TCON (Gênero)": track?.genre || "",
-            "TSRC (ISRC)": track?.isrc || "",
-            "TBPM (BPM)": track?.bpm || "120",
-            "TKEY (Tom / Camelot)": track?.key || "Am (8A)",
-            "APIC (Capa Embutida)": `${track?.cover_dims || "1000×1000"} (1:1 Square JPEG)`,
-            "USLT / SYLT (.LRC)": track?.has_lrc ? "Sincronizada Embutida" : "Ausente",
-            "Integrado LUFS": "-14.0 LUFS (True-Peak -1.0 dBTP)",
-          },
+          tags,
         },
       });
     }
@@ -739,6 +829,7 @@ app.post("/api/rpc", (req, res) => {
     case "scan_staging_inbox":
       return res.json({ ok: true, proposals: studioState.staging });
 
+    case "apply_staging_batch":
     case "apply_staging_proposals": {
       const proposals: Array<Record<string, any>> = Array.isArray(args[0]) ? args[0] : [];
       proposals.forEach((p) => {
@@ -797,6 +888,7 @@ app.post("/api/rpc", (req, res) => {
       pushToast("Versão marcada como gravação distinta protegida!", "success");
       return res.json({ ok: true });
 
+    case "get_curation_issues":
     case "get_curation_health": {
       const missingLyrics = studioState.library.filter((t) => !t.has_lrc);
       const missingCover = studioState.library.filter((t) => t.cover_quality !== "ok");
@@ -843,6 +935,11 @@ app.post("/api/rpc", (req, res) => {
       return res.json({ ok: true });
     }
 
+    case "pick_album_builder_cover":
+    case "pick_builder_cover":
+      return res.json({ ok: false });
+
+    case "create_custom_album":
     case "build_custom_album": {
       const payload = args[0] || {};
       const tracks = payload.tracks || [];
@@ -853,6 +950,7 @@ app.post("/api/rpc", (req, res) => {
       return res.json({ ok: true });
     }
 
+    case "reorganize_library_structure":
     case "reorganize_whole_library":
       pushToast("Toda a biblioteca foi verificada e organizada no padrão ativo!", "success");
       return res.json({ ok: true });
@@ -888,13 +986,85 @@ app.post("/api/rpc", (req, res) => {
   }
 });
 
-// Serve generated visual textures and static frontend files from /src/assets, /ui, and /public
-app.use("/src/assets", express.static(path.join(__dirname, "src", "assets")));
-app.use(express.static(path.join(__dirname, "ui")));
-app.use(express.static(path.join(__dirname, "public")));
+// Release metadata & Windows installer download endpoint
+const APP_RELEASE = {
+  version: "7.0.0",
+  installerFile: "CentralStudioPro_Setup_7.0.0.exe",
+  releasesUrl: "https://github.com/VictorCardosoOl/Central-de-Musica/releases/latest",
+  repoUrl: "https://github.com/VictorCardosoOl/Central-de-Musica",
+};
 
-app.get("/{*splat}", (_req, res) => {
-  res.sendFile(path.join(__dirname, "ui", "index.html"));
+function findLocalExecutable(): { path: string; filename: string } | null {
+  const installerPath = path.join(__dirname, "dist", "installer", APP_RELEASE.installerFile);
+  if (fs.existsSync(installerPath)) {
+    return { path: installerPath, filename: APP_RELEASE.installerFile };
+  }
+  const onedirExe = path.join(__dirname, "dist", "CentralDeMusica", "CentralDeMusica.exe");
+  if (fs.existsSync(onedirExe)) {
+    return { path: onedirExe, filename: "CentralDeMusica.exe" };
+  }
+  return null;
+}
+
+app.get("/api/release-info", (_req, res) => {
+  const found = findLocalExecutable();
+  res.json({
+    ...APP_RELEASE,
+    hasLocalInstaller: Boolean(found),
+    pwaInstallable: true,
+  });
+});
+
+app.get("/download/windows", (_req, res) => {
+  const found = findLocalExecutable();
+  if (found) {
+    return res.download(found.path, found.filename);
+  }
+  return res.redirect(302, APP_RELEASE.releasesUrl);
+});
+
+// PWA Manifest & Service Worker with explicit MIME & Scope headers
+app.get("/manifest.webmanifest", (_req, res) => {
+  res.type("application/manifest+json; charset=utf-8");
+  res.sendFile(path.join(__dirname, "public", "manifest.webmanifest"));
+});
+
+app.get("/sw.js", (_req, res) => {
+  res.setHeader("Cache-Control", "no-cache, no-store, must-revalidate");
+  res.setHeader("Service-Worker-Allowed", "/");
+  res.type("application/javascript; charset=utf-8");
+  res.sendFile(path.join(__dirname, "public", "sw.js"));
+});
+
+// Serve locally installed Lenis & GSAP motion engine bundles
+app.use("/vendor/lenis", express.static(path.join(__dirname, "node_modules", "lenis", "dist")));
+app.use("/vendor/gsap", express.static(path.join(__dirname, "node_modules", "gsap", "dist")));
+
+// Serve generated visual textures, Landing Page, Central Studio Web App (/app/), and public PWA assets
+app.use("/src/assets", express.static(path.join(__dirname, "src", "assets")));
+app.use("/landing", express.static(path.join(__dirname, "landing")));
+
+app.use((req, res, next) => {
+  if (req.path === "/app") {
+    const queryIdx = req.url.indexOf("?");
+    const qs = queryIdx >= 0 ? req.url.slice(queryIdx) : "";
+    return res.redirect(301, `/app/${qs}`);
+  }
+  return next();
+});
+app.use("/app", express.static(path.join(__dirname, "ui")));
+app.use("/ui", express.static(path.join(__dirname, "ui")));
+app.use(express.static(path.join(__dirname, "public"), { index: false }));
+
+app.get("/", (_req, res) => {
+  res.sendFile(path.join(__dirname, "landing", "index.html"));
+});
+
+app.get("/{*splat}", (req, res) => {
+  if (req.path.startsWith("/app")) {
+    return res.sendFile(path.join(__dirname, "ui", "index.html"));
+  }
+  return res.sendFile(path.join(__dirname, "landing", "index.html"));
 });
 
 const PORT = Number(process.env.PORT) || 3000;

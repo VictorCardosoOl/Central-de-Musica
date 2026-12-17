@@ -77,22 +77,25 @@ window.StudioManagerMixin = {
         const thumb = p.cover_b64
           ? `<img src="${this.esc(p.cover_b64)}" alt="Capa" />`
           : ICONS.music;
-        const lrcStatus = p.has_lrc
+        const fileName = p.file_name || (p.source_path ? p.source_path.split(/[\\/]/).pop() : "faixa.mp3");
+        const lrcStatus = p.has_lrc || p.has_lyrics
           ? `<span class="mini-tag ok">Letra .LRC</span>`
           : `<span class="mini-tag warn">Sem letra</span>`;
+        const curRel = p.current_rel_dir || p.current_rel_path || ".";
+        const dstRel = p.target_rel_path || p.suggested_rel_path || "";
         return `
         <article class="staging-card">
           <div class="staging-card-head">
             <div class="staging-thumb">${thumb}</div>
             <div class="staging-head-meta">
               <div class="staging-file-line">
-                <strong>${this.esc(p.file_name)}</strong>
+                <strong>${this.esc(fileName)}</strong>
                 ${lrcStatus}
               </div>
               <div class="staging-paths">
-                <span class="path-old">${this.esc(p.current_rel_dir || ".")}</span>
+                <span class="path-old">${this.esc(curRel)}</span>
                 <span class="path-arrow">→</span>
-                <span class="path-new" id="stg-path-new-${idx}">${this.esc(p.target_rel_path || "")}</span>
+                <span class="path-new" id="stg-path-new-${idx}">${this.esc(dstRel)}</span>
               </div>
             </div>
             <div class="staging-actions-row">
@@ -135,20 +138,27 @@ window.StudioManagerMixin = {
     const item = this.stagingProposals[idx];
     if (!item) return;
     item[field] = val;
+    if (field === "artist") {
+      item.album_artist = val;
+    }
     const originFolder = item.origin === "Nacional" ? "Nacional" : "Internacional";
-    item.target_rel_path = `${originFolder}/${item.artist || "Artista"}/${item.artist || "Artista"} - ${item.title || "Faixa"}.mp3`;
+    const computedRel = `${originFolder}/${item.artist || "Artista"}/${item.artist || "Artista"} - ${item.title || "Faixa"}.mp3`;
+    item.target_rel_path = computedRel;
+    item.suggested_rel_path = computedRel;
     const pathEl = document.getElementById(`stg-path-new-${idx}`);
-    if (pathEl) pathEl.textContent = item.target_rel_path;
+    if (pathEl) pathEl.textContent = computedRel;
   },
 
   async autocompleteStagingItem(idx) {
     const item = this.stagingProposals[idx];
     if (!item) return;
-    const r = await this.api("autocomplete_track_metadata", item.file_path, item.artist, item.title);
+    const pathArg = item.source_path || item.file_path;
+    const r = await this.api("autocomplete_staging_item", pathArg, item.artist, item.title);
     if (r && r.ok) {
       Object.assign(item, {
         title: r.title || item.title,
         artist: r.artist || item.artist,
+        album_artist: r.album_artist || item.album_artist || r.artist || item.artist,
         album: r.album || item.album,
         genre: r.genre || item.genre,
         origin: r.origin || item.origin,
@@ -163,10 +173,12 @@ window.StudioManagerMixin = {
   async fetchStagingLyrics(idx) {
     const item = this.stagingProposals[idx];
     if (!item) return;
-    const r = await this.api("fetch_track_lyrics", item.file_path, item.artist, item.title, item.origin);
+    const pathArg = item.source_path || item.file_path;
+    const r = await this.api("fetch_staging_lyrics", pathArg, item.artist, item.title, item.origin);
     if (r && r.ok) {
       item.synced_lyrics = r.lyrics || "";
       item.has_lrc = Boolean(item.synced_lyrics);
+      item.has_lyrics = item.has_lrc;
       this.renderStagingList();
       this.showToast("Letra sincronizada anexada à proposta!", "success");
     }
@@ -175,7 +187,7 @@ window.StudioManagerMixin = {
   async applySingleStagingProposal(idx) {
     const item = this.stagingProposals[idx];
     if (!item) return;
-    await this.api("apply_staging_proposals", [item]);
+    await this.api("apply_staging_batch", [item]);
     await this.scanStagingInbox(false);
   },
 
@@ -184,14 +196,14 @@ window.StudioManagerMixin = {
       this.showToast("Nenhuma proposta pendente para aplicar.", "info");
       return;
     }
-    await this.api("apply_staging_proposals", this.stagingProposals);
+    await this.api("apply_staging_batch", this.stagingProposals);
     await this.scanStagingInbox(false);
   },
 
   async loadDuplicatesAndVersions(silent = false) {
     if (!silent) this.showToast("Analisando impressões acústicas e versões...", "info");
     const res = await this.api("get_duplicates_and_versions");
-    if (res && res.ok) {
+    if (res && (res.ok || Array.isArray(res.groups))) {
       this.duplicatesData = res;
       const badge = document.getElementById("mgr-tab-dup-count");
       const totalGroups = (res.groups || []).length;
@@ -214,9 +226,12 @@ window.StudioManagerMixin = {
   renderDuplicatesList() {
     const box = document.getElementById("duplicates-list-container");
     if (!box) return;
-    const groups = (this.duplicatesData.groups || []).filter(
-      (g) => this.dupFilter === "all" || g.classification === this.dupFilter
-    );
+    const groups = (this.duplicatesData.groups || []).filter((g) => {
+      if (this.dupFilter === "all") return true;
+      if (g.classification) return g.classification === this.dupFilter;
+      const items = g.items || g.tracks || [];
+      return items.some((it) => it.status === this.dupFilter || it.classification === this.dupFilter);
+    });
     if (!groups.length) {
       box.innerHTML = `
         <div class="mgr-empty-state">
@@ -232,11 +247,15 @@ window.StudioManagerMixin = {
         const nuancesHtml = (g.nuances || [])
           .map((n) => `<span class="mini-tag">${this.esc(n)}</span>`)
           .join("");
-        const rowsHtml = (g.tracks || [])
+        const tracks = g.tracks || g.items || [];
+        const groupTitle = g.title || g.song_key || "Grupo de Faixas";
+        const rowsHtml = tracks
           .map((t) => {
             const refId = this.registerItemRef({ file_path: t.file_path, title: t.title, artist: t.artist }, "duplicates");
             const rawFmt = (t.format || "MP3").toUpperCase();
             const fmtLabel = /KBPS|BIT|FLAC/i.test(rawFmt) ? rawFmt : `${rawFmt} · ${t.bitrate_kbps || 320} KBPS`;
+            const isKeep = Boolean(g.recommended_keep && g.recommended_keep === t.file_path) || Boolean(t.is_best);
+            const hasLrc = Boolean(t.has_lrc || t.has_lyrics);
             return `
             <div class="dup-item-row">
               <div class="dup-item-main">
@@ -244,15 +263,19 @@ window.StudioManagerMixin = {
                 <div class="dup-item-info">
                   <div class="dup-item-title-line">
                     <strong>${this.esc(t.title)}</strong>
+                    ${isKeep ? `<span class="mini-tag ok">Maior Qualidade</span>` : ""}
                     <span class="mini-tag">${this.esc(fmtLabel)}</span>
-                    ${t.has_lrc ? `<span class="mini-tag ok">Letra .LRC</span>` : ""}
+                    ${hasLrc ? `<span class="mini-tag ok">Letra .LRC</span>` : ""}
                   </div>
-                  <div class="muted-sm">${this.esc(t.artist)} • ${this.esc(t.album)} ${t.year ? `(${this.esc(t.year)})` : ""}</div>
+                  <div class="muted-sm">${this.esc(t.artist)} • ${this.esc(t.album || "Single")} ${t.year ? `(${this.esc(t.year)})` : ""}</div>
                 </div>
               </div>
               <div class="dup-item-actions">
                 <button type="button" class="btn btn-xs btn-subtle" data-action="play-track" data-ref="${refId}">Ouvir</button>
-                <button type="button" class="btn btn-xs btn-soft" data-action="mark-version-distinct" data-ref="${refId}">Manter versão</button>
+                <button type="button" class="btn btn-xs btn-subtle" data-action="edit-lib-track" data-ref="${refId}">Editar</button>
+                <button type="button" class="btn btn-xs btn-subtle" data-action="reveal-track" data-ref="${refId}" title="Abrir na pasta">Pasta</button>
+                <button type="button" class="btn btn-xs btn-soft" data-action="mark-version-distinct" data-ref="${refId}">É Outra Versão</button>
+                <button type="button" class="btn btn-xs btn-danger-ghost" data-action="delete-track" data-ref="${refId}" title="Remover arquivo">✕</button>
               </div>
             </div>`;
           })
@@ -261,7 +284,7 @@ window.StudioManagerMixin = {
         return `
         <article class="dup-group-card">
           <div class="dup-group-head">
-            <strong>${this.esc(g.title)}</strong>
+            <strong>${this.esc(groupTitle)}</strong>
             <div class="dup-nuances">${nuancesHtml}</div>
           </div>
           ${rowsHtml}
@@ -271,7 +294,7 @@ window.StudioManagerMixin = {
   },
 
   async markVersionDistinct(filePath) {
-    await this.api("mark_version_distinct", filePath, true);
+    await this.api("mark_version_distinct", filePath, "Regravação / versão distinta confirmada");
     await this.loadDuplicatesAndVersions(true);
   },
 
@@ -377,7 +400,7 @@ window.StudioManagerMixin = {
   },
 
   async pickBuilderCover() {
-    const r = await this.api("pick_builder_cover");
+    const r = await this.api("pick_album_builder_cover");
     if (r && r.ok && r.cover_b64) {
       this.builderHasCustomCover = true;
       const img = document.getElementById("builder-cover-img");
@@ -404,10 +427,11 @@ window.StudioManagerMixin = {
       genre: document.getElementById("bld-genre")?.value.trim() || "Pop & Rock",
       year: document.getElementById("bld-year")?.value.trim() || "2026",
       is_compilation: Boolean(document.getElementById("bld-compilation")?.checked),
+      use_picked_cover: this.builderHasCustomCover,
       use_custom_cover: this.builderHasCustomCover,
-      tracks: this.builderTracks,
+      tracks: this.builderTracks.map((t, idx) => ({ ...t, track_number: idx + 1 })),
     };
-    const res = await this.api("build_custom_album", payload);
+    const res = await this.api("create_custom_album", payload);
     if (res && res.ok) {
       this.clearAlbumBuilder();
       await this.loadLibrary(false);
@@ -415,8 +439,8 @@ window.StudioManagerMixin = {
   },
 
   async loadCurationHealth() {
-    const res = await this.api("get_curation_health");
-    if (res && res.ok) {
+    const res = await this.api("get_curation_issues");
+    if (res && (res.ok || Array.isArray(res.items))) {
       this.curationData = res;
       this.renderCurationHealth();
     }
@@ -438,7 +462,9 @@ window.StudioManagerMixin = {
       { key: "all", label: "Com pendências", val: allItems.length },
       { key: "missing_cover", label: "Sem capa 1:1", val: c.missing_cover || 0 },
       { key: "missing_lyrics", label: "Sem letra .LRC", val: c.missing_lyrics || 0 },
-      { key: "missing_year", label: "Sem ano", val: c.missing_year || 0 },
+      ...(c.missing_genre !== undefined ? [{ key: "missing_genre", label: "Sem gênero", val: c.missing_genre || 0 }] : []),
+      ...(c.outside_structure !== undefined ? [{ key: "outside_structure", label: "Fora da estrutura", val: c.outside_structure || 0 }] : []),
+      ...(c.missing_year ? [{ key: "missing_year", label: "Sem ano", val: c.missing_year }] : []),
     ];
     cardsBox.innerHTML = cards
       .map((k) => {
@@ -454,6 +480,8 @@ window.StudioManagerMixin = {
     const issueLabelMap = {
       missing_lyrics: "Sem letra .LRC",
       missing_cover: "Sem capa 1:1",
+      missing_genre: "Sem gênero",
+      outside_structure: "Fora da estrutura",
       missing_year: "Sem ano",
     };
 
@@ -492,7 +520,7 @@ window.StudioManagerMixin = {
           </label>
           <div class="mgr-health-actions">
             ${badgesHtml}
-            <button type="button" class="btn btn-xs btn-subtle" data-action="edit-tags" data-ref="${refId}">Editar</button>
+            <button type="button" class="btn btn-xs btn-subtle" data-action="edit-lib-track" data-ref="${refId}">Editar</button>
           </div>
         </div>`;
       })
@@ -511,7 +539,7 @@ window.StudioManagerMixin = {
   },
 
   async reorganizeWholeLibrary() {
-    const res = await this.api("reorganize_whole_library");
+    const res = await this.api("reorganize_library_structure", false);
     if (res && res.ok) {
       await this.loadCurationHealth();
     }

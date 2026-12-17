@@ -36,7 +36,11 @@ window.StudioModalsMixin = {
     if (!modal || !titleEl || !bodyEl) return;
     titleEl.textContent = title || "Inspeção";
     bodyEl.innerHTML = htmlBody || "";
-    modal.classList.remove("hidden");
+    if (window.StudioMotion) {
+      window.StudioMotion.openModal(modal, modal.querySelector(".inspector-box"), bodyEl, () => this.closeModals());
+    } else {
+      modal.classList.remove("hidden");
+    }
     if (window.StudioA11y) {
       window.StudioA11y.trapFocus(modal);
     }
@@ -52,19 +56,35 @@ window.StudioModalsMixin = {
     msgEl.textContent = message || "";
     btnEl.textContent = acceptLabel || "Confirmar";
     this._confirmCallback = onAccept;
-    modal.classList.remove("hidden");
+    if (window.StudioMotion) {
+      window.StudioMotion.openModal(modal, modal.querySelector(".confirm-box"), null, () => this.closeModals());
+    } else {
+      modal.classList.remove("hidden");
+    }
     if (window.StudioA11y) {
       window.StudioA11y.trapFocus(modal);
     }
   },
 
   closeModals() {
-    ["cmd-modal", "inspector-modal", "confirm-modal"].forEach((id) => {
+    let wasAnyOpen = false;
+    const modalDefs = [
+      ["cmd-modal", ".cmd-palette-box"],
+      ["inspector-modal", ".inspector-box"],
+      ["confirm-modal", ".confirm-box"],
+    ];
+    modalDefs.forEach(([id, sheetSel]) => {
       const el = document.getElementById(id);
-      if (el) el.classList.add("hidden");
+      if (!el || el.classList.contains("hidden")) return;
+      wasAnyOpen = true;
+      if (window.StudioMotion) {
+        window.StudioMotion.closeModal(el, el.querySelector(sheetSel));
+      } else {
+        el.classList.add("hidden");
+      }
     });
     this._confirmCallback = null;
-    if (window.StudioA11y) {
+    if (wasAnyOpen && window.StudioA11y) {
       window.StudioA11y.releaseFocus();
     }
   },
@@ -134,14 +154,19 @@ window.StudioModalsMixin = {
   openCommandPalette() {
     const modal = document.getElementById("cmd-modal");
     const inp = document.getElementById("cmd-search-input");
+    const listEl = document.getElementById("cmd-list");
     if (!modal || !inp) return;
-    modal.classList.remove("hidden");
     inp.value = "";
     this.filterCommands("");
+    if (window.StudioMotion) {
+      window.StudioMotion.openModal(modal, modal.querySelector(".cmd-palette-box"), listEl, () => this.closeModals());
+    } else {
+      modal.classList.remove("hidden");
+    }
     if (window.StudioA11y) {
       window.StudioA11y.trapFocus(modal);
     }
-    setTimeout(() => inp.focus(), 20);
+    setTimeout(() => inp.focus(), 40);
   },
 
   filterCommands(query) {

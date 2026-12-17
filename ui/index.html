@@ -3,19 +3,58 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#F4F3F0" id="meta-theme-color" />
+  <meta name="theme-color" content="#062C36" id="meta-theme-color" />
   <meta name="application-name" content="Central Studio" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="default" />
+  <meta name="apple-mobile-web-app-title" content="Central" />
   <meta name="robots" content="index, follow" />
   <meta name="description" content="Central Studio — Baixe músicas e playlists, organize sua biblioteca por artista e álbum e complete capas 1:1 e letras sincronizadas automaticamente." />
   <meta property="og:type" content="website" />
   <meta property="og:title" content="Central Studio — Música, Vídeo & Curadoria Inteligente" />
   <meta property="og:description" content="Gestão inteligente de acervo musical com capas 1:1, gêneros padronizados, letras .LRC e organização automática em Músicas\CentralDeMusica." />
   <title>Central Studio — Música, Vídeo &amp; Curadoria</title>
-  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg?v=2" />
+  <link rel="manifest" href="/manifest.webmanifest" />
+  <link rel="apple-touch-icon" href="assets/app_icon.png" />
+  <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,WONK,wght@0,9..144,0..100,0..1,300..600;1,9..144,0..100,0..1,300..500&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
+
+  <!-- ATMOSFERA ORGÂNICA (FILME GRANULADO 128PX + AQUARELAS BIOLUMINESCENTES + AURA DUPLA) -->
+  <div class="studio-grain-bg" id="studio-grain-bg" aria-hidden="true">
+    <div class="studio-volumetric-orb is-top"></div>
+    <div class="studio-volumetric-orb is-bottom"></div>
+    <div class="studio-volumetric-orb is-pearl"></div>
+    <div class="studio-cursor-aura" id="studio-cursor-aura"></div>
+    <div class="studio-cursor-core" id="studio-cursor-core"></div>
+    <div class="studio-grain-noise"></div>
+  </div>
+
+  <!-- PRELOADER CINEMATOGRÁFICO (1X POR SESSÃO) -->
+  <div class="studio-preloader is-dismissed" id="studio-preloader" aria-hidden="true">
+    <div class="preloader-hairline"></div>
+    <div class="preloader-center">
+      <span class="preloader-kicker">ARQUIVO FONOGRÁFICO · HI-FI STUDIO</span>
+      <div class="preloader-brand">Central <em>Studio</em></div>
+      <div class="preloader-meter">
+        <div class="preloader-bar-track"><div class="preloader-bar-fill"></div></div>
+        <span class="preloader-counter">000</span>
+      </div>
+    </div>
+    <div class="preloader-hairline"></div>
+  </div>
+
+  <!-- CORTINA DE TRANSIÇÃO ENTRE VISTAS -->
+  <div class="studio-view-curtain" id="studio-view-curtain" aria-hidden="true">
+    <span class="view-curtain-mark">Central Studio</span>
+  </div>
+
   <div class="app-shell">
     <div class="sidebar-backdrop hidden" id="sidebar-backdrop" data-action="close-mobile-nav"></div>
 
@@ -44,21 +83,72 @@
       <nav class="nav-list" aria-label="Seções do aplicativo">
         <button type="button" class="nav-btn active" data-action="switch-view" data-view="home" data-tooltip="Início &amp; Fila" title="Início &amp; Fila" aria-current="page">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span class="nav-label">Início &amp; Fila</span>
+          <span class="nav-label" data-flip-link>Início &amp; Fila</span>
         </button>
         <button type="button" class="nav-btn" data-action="switch-view" data-view="library" data-tooltip="Biblioteca" title="Biblioteca">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span class="nav-label">Biblioteca</span>
+          <span class="nav-label" data-flip-link>Biblioteca</span>
         </button>
         <button type="button" class="nav-btn" data-action="switch-view" data-view="manager" data-tooltip="Curadoria" title="Curadoria">
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-          <span class="nav-label">Curadoria</span>
+          <span class="nav-label" data-flip-link>Curadoria</span>
         </button>
       </nav>
 
+      <!-- GERENCIADOR & INSPETOR DE TAGS ID3v2.4 AVANÇADAS NO PAINEL LATERAL -->
+      <section class="sidebar-id3-panel" id="sidebar-id3-panel" aria-label="Gerenciador de tags ID3v2.4">
+        <div class="sidebar-id3-header">
+          <div class="sidebar-id3-heading">
+            <span class="sidebar-id3-title">Tags ID3v2.4</span>
+            <span class="sidebar-id3-count" id="id3-frame-count">0 frames</span>
+          </div>
+          <button
+            type="button"
+            class="id3-collapse-btn"
+            id="id3-collapse-btn"
+            data-action="id3-toggle-collapse"
+            aria-expanded="true"
+            aria-controls="sidebar-id3-body"
+            title="Recolher ou expandir painel ID3v2.4"
+            aria-label="Recolher ou expandir painel de tags ID3v2.4"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
+          </button>
+        </div>
+
+        <div class="sidebar-id3-body" id="sidebar-id3-body">
+          <div class="id3-track-picker">
+            <label for="id3-track-select" class="sr-only">Faixa selecionada para inspeção ID3v2.4</label>
+            <select id="id3-track-select" class="id3-track-select" aria-label="Selecionar faixa para editar tags ID3v2.4"></select>
+          </div>
+
+          <div class="id3-tab-bar" role="tablist" aria-label="Grupos de frames ID3v2.4">
+            <button type="button" class="id3-tab-btn" role="tab" aria-selected="false" data-action="id3-set-tab" data-id3-tab="core">Essenciais</button>
+            <button type="button" class="id3-tab-btn active" role="tab" aria-selected="true" data-action="id3-set-tab" data-id3-tab="technical">Técnicas</button>
+            <button type="button" class="id3-tab-btn" role="tab" aria-selected="false" data-action="id3-set-tab" data-id3-tab="txxx">TXXX</button>
+          </div>
+
+          <div class="sidebar-id3-list" id="sidebar-id3-list" data-lenis-prevent>
+            <p class="id3-empty-note">Carregando frames ID3v2.4...</p>
+          </div>
+
+          <div class="sidebar-id3-actions">
+            <button type="button" class="btn btn-xs btn-cta id3-save-btn" id="id3-save-btn" data-action="id3-save" disabled>
+              Salvar ID3
+            </button>
+            <button type="button" class="btn btn-xs btn-subtle id3-aux-btn" id="id3-enrich-btn" data-action="id3-enrich" title="Completar campos técnicos oficiais">
+              Enriquecer
+            </button>
+            <button type="button" class="btn btn-xs btn-subtle id3-aux-btn hidden" id="id3-reset-btn" data-action="id3-reset" title="Descartar alterações não salvas">
+              Descartar
+            </button>
+          </div>
+        </div>
+      </section>
+
       <div class="sidebar-bottom-stack">
         <!-- PLAYER DE MÚSICA INTEGRADO NA SIDEBAR (ACIMA DE AJUSTES) -->
-        <section class="sidebar-player" id="bottom-player-dock" aria-label="Reprodutor de música">
+        <section class="sidebar-player" id="bottom-player-dock" data-spectrum-state="idle" data-spectrum-energy="0.00" aria-label="Reprodutor de música">
           <audio id="html5-audio" crossorigin="anonymous"></audio>
           <div class="dock-now-playing">
             <div class="dock-art-badge" id="dock-art-badge" role="button" tabindex="0" data-action="jump-to-playing-track" title="Mostrar faixa atual na Biblioteca" aria-label="Ir para a faixa atual na Biblioteca">
@@ -78,8 +168,19 @@
             </div>
           </div>
 
-          <div class="dock-wave-stage">
-            <div class="dock-waveform-wrap">
+          <div class="dock-spectrum-stage" id="dock-spectrum-stage" data-action="pulse-spectrum-stage" title="Analisador de espectro acústico em tempo real (Web Audio API) — clique para abrir o EQ">
+            <canvas
+              id="dock-live-spectrum"
+              class="dock-live-spectrum"
+              width="448"
+              height="72"
+              role="img"
+              aria-label="Barras de espectro acústico reativas via Web Audio API"
+            ></canvas>
+          </div>
+
+          <div class="dock-wave-stage" id="dock-wave-stage">
+            <div class="dock-waveform-wrap" id="dock-waveform-wrap">
               <div class="dock-waveform-bars" id="dock-waveform-bars" aria-hidden="true">
                 <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
                 <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
@@ -96,7 +197,7 @@
               <button type="button" class="dock-step-btn" id="dock-prev-btn" data-action="play-prev-track" title="Faixa anterior" aria-label="Faixa anterior">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
               </button>
-              <button type="button" class="play-circle-btn" id="dock-play-btn" data-action="toggle-audio-play" title="Reproduzir ou pausar" aria-label="Reproduzir ou pausar música">
+              <button type="button" class="play-circle-btn" id="dock-play-btn" data-magnetic="0.28" data-action="toggle-audio-play" title="Reproduzir ou pausar" aria-label="Reproduzir ou pausar música">
                 <svg id="dock-play-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
               </button>
               <button type="button" class="dock-step-btn" id="dock-next-btn" data-action="play-next-track" title="Próxima faixa" aria-label="Próxima faixa">
@@ -104,27 +205,41 @@
               </button>
             </div>
 
-            <div class="dock-vol-group" title="Volume">
-              <svg class="dock-vol-icon" viewBox="0 0 24 24" aria-hidden="true"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/><path d="M15.54 8.46a5 5 0 0 1 0 7.07"/></svg>
-              <input type="range" id="dock-vol" min="0" max="100" value="88" class="vol-slider" aria-label="Volume do player" />
+            <div class="dock-vol-group" id="dock-vol-group" style="--vol-pct: 88%;" title="Volume">
+              <button type="button" class="dock-vol-mute-btn" id="dock-vol-mute" data-action="toggle-audio-mute" aria-label="Silenciar ou restaurar volume" title="Silenciar / Restaurar volume">
+                <svg class="dock-vol-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+                  <path class="vol-wave-low" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+                  <path class="vol-wave-high" d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/>
+                  <line class="vol-mute-slash" x1="22" y1="9" x2="16" y2="15"/>
+                  <line class="vol-mute-slash" x1="16" y1="9" x2="22" y2="15"/>
+                </svg>
+              </button>
+              <div class="dock-vol-track" id="dock-vol-track">
+                <div class="dock-vol-fill" aria-hidden="true"></div>
+                <input type="range" id="dock-vol" min="0" max="100" value="88" class="vol-slider" aria-label="Volume do player" />
+              </div>
+              <span class="dock-vol-readout" id="dock-vol-readout" aria-live="polite">88%</span>
             </div>
 
-            <div class="dock-spectrum-trigger" role="button" tabindex="0" data-action="toggle-dock-eq" title="Clique para abrir o Equalizador Paramétrico de 3 Bandas (Low / Mid / Air)" aria-label="Abrir Equalizador Paramétrico de 3 Bandas">
-              <canvas id="dock-mini-spectrum" class="hidden" width="44" height="22" aria-hidden="true"></canvas>
+            <button type="button" class="dock-spectrum-trigger" id="dock-eq-trigger" data-action="toggle-dock-eq" title="Clique para abrir o Equalizador Paramétrico de 3 Bandas (Low / Mid / Air)" aria-label="Abrir Equalizador Paramétrico de 3 Bandas">
               <span class="dock-eq-tag" id="dock-eq-badge">EQ</span>
-            </div>
+            </button>
           </div>
         </section>
 
         <button type="button" class="nav-btn sidebar-settings-btn" data-action="switch-view" data-view="settings" data-tooltip="Ajustes &amp; DSP" title="Ajustes &amp; DSP">
           <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span class="nav-label">Ajustes &amp; DSP</span>
+          <span class="nav-label" data-flip-link>Ajustes &amp; DSP</span>
         </button>
       </div>
     </aside>
 
     <!-- PALCO PRINCIPAL (CANVAS EDITORIAL BRANCO PURO / PORCELANA) -->
     <div class="main-area">
+      <!-- BARRA DE PROGRESSO DE LEITURA (MIX-BLEND-DIFFERENCE + SPRING PHYSICS) -->
+      <div class="studio-scroll-progress" id="studio-scroll-progress" aria-hidden="true"></div>
+
       <!-- BARRA SUPERIOR EDITORIAL (ESTILO SAVIOM / IMAGE 9) -->
       <header class="topbar">
         <div class="topbar-left">
@@ -139,12 +254,27 @@
           <button type="button" class="topbar-clip-pill hidden" id="topbar-clip-pill" data-action="toggle-clipboard-watch" title="Monitorar Ctrl+C ativo — clique para pausar">
             <span class="clip-dot" aria-hidden="true"></span><span>Ctrl+C</span>
           </button>
-          <button type="button" class="cmd-trigger" data-action="open-cmd-palette" title="Paleta de Comandos Rápida (Ctrl+K)" aria-label="Abrir paleta de comandos rápida (Ctrl+K)">
+          <button
+            type="button"
+            class="btn btn-xs btn-soft topbar-pwa-btn"
+            id="btn-topbar-pwa-install"
+            data-pwa-install
+            data-pwa-hide-when-installed="true"
+            data-pwa-default-label="Instalar App"
+            data-pwa-prompt-label="Instalar App"
+            data-pwa-ios-label="Instalar no iOS"
+            data-magnetic="0.22"
+            title="Instalar o Central Studio como aplicativo independente"
+          >
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+            <span data-pwa-label>Instalar App</span>
+          </button>
+          <button type="button" class="cmd-trigger" data-magnetic="0.22" data-action="open-cmd-palette" title="Paleta de Comandos Rápida (Ctrl+K)" aria-label="Abrir paleta de comandos rápida (Ctrl+K)">
             <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
             <span>Buscar ação ou música...</span>
             <kbd>Ctrl K</kbd>
           </button>
-          <button type="button" class="ghost-icon-btn" data-action="open-library-folder" title="Abrir Pasta da Biblioteca no Explorer" aria-label="Abrir pasta da biblioteca no Explorer">
+          <button type="button" class="ghost-icon-btn" data-magnetic="0.28" data-action="open-library-folder" title="Abrir Pasta da Biblioteca no Explorer" aria-label="Abrir pasta da biblioteca no Explorer">
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
           </button>
         </div>
@@ -152,10 +282,11 @@
 
       <!-- CONTAINER DE VISTAS -->
       <main class="views-viewport" id="main-content" tabindex="-1">
+        <div class="views-scroll-content">
         <!-- VISTA 1: INÍCIO & FILA -->
         <section class="view active" id="view-home">
           <!-- OMNIBOX CÁPSULA SUAVE -->
-          <div class="omnibox-wrapper" id="omnibox-wrapper">
+          <div class="omnibox-wrapper" id="omnibox-wrapper" data-reveal="translate">
             <div class="omnibox-card">
               <div class="omnibox-input-row">
                 <div class="omnibox-icon" aria-hidden="true">
@@ -177,7 +308,7 @@
                   <span id="multi-url-btn-label">Múltiplos Links</span>
                 </button>
                 <button type="button" class="btn btn-subtle btn-sm" data-action="paste-omnibox">Colar</button>
-                <button type="button" class="btn btn-primary" id="btn-analyze" data-action="submit-omnibox">
+                <button type="button" class="btn btn-primary" id="btn-analyze" data-magnetic="0.26" data-action="submit-omnibox">
                   <span>Analisar / Buscar</span>
                 </button>
               </div>
@@ -259,7 +390,7 @@
                 <div class="dock-cta-group">
                   <button type="button" class="btn btn-subtle btn-sm hidden" id="btn-pause-queue" data-action="pause-resume-queue">Pausar</button>
                   <button type="button" class="btn btn-danger-soft btn-sm hidden" id="btn-cancel-queue" data-action="cancel-queue">Cancelar</button>
-                  <button type="button" class="btn btn-cta btn-sm" id="btn-start-queue" data-action="start-queue">Baixar MP3</button>
+                  <button type="button" class="btn btn-cta btn-sm" id="btn-start-queue" data-magnetic="0.26" data-action="start-queue">Baixar MP3</button>
                 </div>
               </div>
             </div>
@@ -276,11 +407,11 @@
                   <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                   <span class="saviom-eyebrow-pill">Arquivo Fonográfico · Hi-Fi Studio</span>
                 </div>
-                <h2 class="saviom-giant-title">Central <em>Studio</em></h2>
-                <p class="saviom-genre-sub">Curadoria fonográfica com capas 1:1 em alta definição, letras sincronizadas .LRC e masterização acústica EBU R128.</p>
+                <h2 class="saviom-giant-title" data-reveal="clip">Central <em>Studio</em></h2>
+                <p class="saviom-genre-sub" data-reveal="translate" data-reveal-delay="120">Curadoria fonográfica com capas 1:1 em alta definição, letras sincronizadas .LRC e masterização acústica EBU R128.</p>
               </div>
 
-              <div class="saviom-tracklist-section">
+              <div class="saviom-tracklist-section" data-reveal="translate" data-reveal-delay="180">
                 <div class="editorial-section-divider">
                   <span class="editorial-index">01 — Atalhos &amp; Captura</span>
                   <span class="editorial-line" aria-hidden="true"></span>
@@ -326,7 +457,7 @@
             </div>
 
             <!-- COLUNA DIREITA: VINIL MEIO-CORTE + LUVA ARQUIVÍSTICA SOBRE A AURA AZUL PETRÓLEO -->
-            <div class="saviom-vinyl-showcase" aria-hidden="true">
+            <div class="saviom-vinyl-showcase" data-reveal="blur" data-reveal-delay="100" aria-hidden="true">
               <div class="saviom-orbit-ring">
                 <span class="saviom-orbit-dot"></span>
               </div>
@@ -513,7 +644,16 @@
                   <span>Sincronizar</span>
                 </button>
                 <button type="button" class="btn btn-subtle btn-sm" data-action="open-deduplicator">Duplicatas</button>
-                <button type="button" class="btn btn-subtle btn-sm" data-action="export-catalog">Exportar</button>
+                <div class="playlist-export-group" role="group" aria-label="Exportar visão filtrada como playlist">
+                  <button type="button" class="btn btn-soft btn-sm playlist-export-btn" id="btn-export-m3u" data-action="export-playlist-m3u" title="Exportar visão filtrada como arquivo .M3U">
+                    <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+                    <span>M3U</span>
+                  </button>
+                  <button type="button" class="btn btn-subtle btn-sm playlist-export-btn" id="btn-export-pls" data-action="export-playlist-pls" title="Exportar visão filtrada como arquivo .PLS">
+                    <span>PLS</span>
+                  </button>
+                </div>
+                <button type="button" class="btn btn-subtle btn-sm" data-action="export-catalog">CSV</button>
               </div>
             </div>
           </div>
@@ -599,7 +739,7 @@
               <div class="toolbar-actions">
                 <button type="button" class="btn btn-subtle btn-sm" data-action="scan-staging-local">Atualizar pasta</button>
                 <button type="button" class="btn btn-soft btn-sm" data-action="scan-staging">Buscar tags online</button>
-                <button type="button" class="btn btn-cta btn-sm" id="btn-apply-staging" data-action="apply-staging">Organizar todos</button>
+                <button type="button" class="btn btn-cta btn-sm" id="btn-apply-staging" data-magnetic="0.26" data-action="apply-staging">Organizar todos</button>
               </div>
             </div>
             <div class="staging-list" id="staging-list-container"></div>
@@ -802,7 +942,7 @@
           <div class="editorial-footer-inner">
             <div class="editorial-footer-brand">
               <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-              <strong>Central Studio</strong>
+              <strong data-flip-link>Central Studio</strong>
               <span class="editorial-footer-sep" aria-hidden="true">·</span>
               <span>Arquivo Fonográfico &amp; Masterização EBU R128</span>
             </div>
@@ -811,8 +951,9 @@
             </div>
           </div>
         </footer>
+        </div><!-- /.views-scroll-content -->
       </main>
-      <button type="button" class="scroll-top-btn hidden" id="btn-scroll-top" data-action="scroll-to-top" title="Voltar ao topo" aria-label="Voltar ao topo">
+      <button type="button" class="scroll-top-btn hidden" id="btn-scroll-top" data-magnetic="0.32" data-action="scroll-to-top" title="Voltar ao topo" aria-label="Voltar ao topo">
         <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="18 15 12 9 6 15"/></svg>
         <span>Topo</span>
       </button>
@@ -828,7 +969,7 @@
         </div>
         <button type="button" class="btn btn-xs btn-subtle" data-action="close-drawer">Fechar</button>
       </div>
-      <div class="drawer-body">
+      <div class="drawer-body" data-lenis-prevent>
         <div class="drawer-track-tools hidden" id="drawer-track-tools">
           <div class="drawer-cover-row">
             <div class="cover-box" style="width:78px;height:78px;" role="button" tabindex="0" data-action="drawer-pick-cover" title="Trocar capa 1:1 do arquivo">
@@ -980,7 +1121,7 @@
   <div class="modal-overlay hidden" id="cmd-modal" role="dialog" aria-modal="true" aria-label="Paleta de comandos rápidos">
     <div class="cmd-palette-box">
       <input type="search" enterkeyhint="search" id="cmd-search-input" aria-label="Buscar comando ou música" placeholder="Digite um comando, ação ou nome da faixa..." />
-      <div class="cmd-list" id="cmd-list"></div>
+      <div class="cmd-list" id="cmd-list" data-lenis-prevent></div>
       <div class="cmd-footer" aria-hidden="true">
         <span><kbd>↑</kbd><kbd>↓</kbd> navegar</span>
         <span><kbd>↵</kbd> executar</span>
@@ -996,7 +1137,7 @@
         <h2 id="inspector-modal-title">Inspeção</h2>
         <button type="button" class="btn btn-xs btn-subtle" data-action="close-modals">Fechar</button>
       </div>
-      <div class="inspector-body" id="inspector-modal-body"></div>
+      <div class="inspector-body" id="inspector-modal-body" data-lenis-prevent></div>
     </div>
   </div>
 
@@ -1020,11 +1161,18 @@
   <!-- TOAST CONTAINER -->
   <div class="toast-stack" id="toast-stack" role="status" aria-live="polite"></div>
 
+  <script src="vendor/lenis/lenis.min.js"></script>
+  <script src="vendor/gsap/gsap.min.js"></script>
+  <script src="vendor/gsap/ScrollTrigger.min.js"></script>
   <script src="a11y.js"></script>
   <script src="modules/constants.js"></script>
   <script src="modules/audio-engine.js"></script>
+  <script src="modules/id3-sidebar.js"></script>
+  <script src="modules/playlist-export.js"></script>
   <script src="modules/modals.js"></script>
   <script src="modules/manager-view.js"></script>
+  <script src="modules/motion-system.js"></script>
+  <script src="modules/pwa-install.js"></script>
   <script src="app.js"></script>
 </body>
 </html>

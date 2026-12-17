@@ -1,0 +1,48 @@
+{
+  "id": "/",
+  "name": "Central Studio — Música & Curadoria",
+  "short_name": "Central",
+  "description": "Baixe músicas e playlists, organize sua biblioteca por artista e álbum e complete capas 1:1 em alta definição e letras sincronizadas .LRC.",
+  "start_url": "/app/?source=pwa",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "any",
+  "theme_color": "#062C36",
+  "background_color": "#FFFFFF",
+  "lang": "pt-BR",
+  "categories": ["music", "entertainment", "utilities"],
+  "icons": [
+    {
+      "src": "/pwa-192x192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/pwa-maskable-512x512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "Abrir Central Studio",
+      "short_name": "Estúdio",
+      "description": "Ir direto para o reprodutor e curadoria de biblioteca",
+      "url": "/app/?autostart=1"
+    },
+    {
+      "name": "Baixar para Windows",
+      "short_name": "Download",
+      "description": "Baixar instalador nativo para Windows 10/11",
+      "url": "/#instalar"
+    }
+  ]
+}

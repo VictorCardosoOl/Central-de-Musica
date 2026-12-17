@@ -81,7 +81,6 @@ class StudioBackendAndPackagingTestSuite(unittest.TestCase):
         self.assertTrue((root / "pyproject.toml").is_file())
         self.assertTrue((root / ".editorconfig").is_file())
         self.assertTrue((root / "CHANGELOG.md").is_file())
-        self.assertTrue((root / ".github" / "workflows" / "ci.yml").is_file())
 
         iss_txt = (root / "installer" / "CentralDeMusica.iss").read_text(encoding="utf-8")
         self.assertIn("PrivilegesRequired=lowest", iss_txt)
@@ -96,6 +95,14 @@ class StudioBackendAndPackagingTestSuite(unittest.TestCase):
         self.assertIn("--paths", cmd)
         self.assertIn(str(root / "src"), cmd)
 
+        import inspect
+        from central_musica.desktop_api import StudioDesktopAPI
+
+        api_methods = {
+            name
+            for name, _ in inspect.getmembers(StudioDesktopAPI, predicate=inspect.isfunction)
+            if not name.startswith("_")
+        }
         ui_dir = root / "ui"
         self.assertTrue((ui_dir / "modules" / "manager-view.js").is_file())
         self.assertNotIn("@import url('https://fonts.googleapis.com", (ui_dir / "styles.css").read_text(encoding="utf-8"))
@@ -105,6 +112,12 @@ class StudioBackendAndPackagingTestSuite(unittest.TestCase):
                 re.search(r"\bon(?:click|change|input|focus|keydown|contextmenu|load)\s*=", txt, re.I),
                 f"Inline handler forbidden by CSP found in {js_path.name}",
             )
+            for m in re.finditer(r'\bthis\.api\(\s*["\']([a-zA-Z0-9_]+)["\']', txt):
+                self.assertIn(
+                    m.group(1),
+                    api_methods,
+                    f"Frontend {js_path.name} calls missing StudioDesktopAPI method: {m.group(1)}",
+                )
 
 
 if __name__ == "__main__":

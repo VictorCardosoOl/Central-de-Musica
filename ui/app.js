@@ -48,22 +48,26 @@ const App = {
   _pollTimer: null,
   _lastApiErrorToastTs: 0,
   _tiltRafId: null,
+  _settingsInitialized: false,
 
   async api(method, ...args) {
-    if (window.pywebview && window.pywebview.api && window.pywebview.api[method]) {
-      try {
-        return await window.pywebview.api[method](...args);
-      } catch (err) {
-        const now = Date.now();
-        if (method !== "get_snapshot" && now - this._lastApiErrorToastTs > 6000) {
-          this._lastApiErrorToastTs = now;
-          this.showToast(`Falha ao executar (${method}). Tente novamente ou abra Ajustes → Diagnóstico do Sistema.`, "error");
+    if (window.pywebview) {
+      if (window.pywebview.api && typeof window.pywebview.api[method] === "function") {
+        try {
+          return await window.pywebview.api[method](...args);
+        } catch (err) {
+          const now = Date.now();
+          if (method !== "get_snapshot" && now - this._lastApiErrorToastTs > 6000) {
+            this._lastApiErrorToastTs = now;
+            this.showToast(`Falha ao executar (${method}). Tente novamente ou abra Ajustes → Diagnóstico do Sistema.`, "error");
+          }
+          return null;
         }
-        return null;
       }
+      return method === "get_snapshot" ? this.state : null;
     }
     try {
-      const resp = await fetch("api/rpc", {
+      const resp = await fetch("/api/rpc", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ method, args }),
@@ -93,11 +97,18 @@ const App = {
       window.StudioA11y.bindTablistKeyboard(document);
     }
     this.setupAudioEngine();
+    if (typeof this.initId3Sidebar === "function") {
+      this.initId3Sidebar();
+    }
     this.bindShortcuts();
     this.restoreSidebarPreference();
     this.bindViewportScroll();
+    if (window.StudioMotion) {
+      window.StudioMotion.init();
+    }
     this.updateHistoryButtons();
     this.updateBreadcrumb();
+    this.loadLibrary(false);
 
     const scheduleNextPoll = () => {
       if (this._pollTimer) clearTimeout(this._pollTimer);
@@ -135,6 +146,10 @@ const App = {
       }
       scheduleNextPoll();
     };
+
+    window.addEventListener("pywebviewready", () => {
+      this.pollSnapshot(true);
+    });
 
     startPolling();
   },
@@ -437,6 +452,13 @@ const App = {
       case "toggle-dock-eq": this.toggleDockEq(); break;
       case "apply-eq-preset": this.applyEqPreset(target.dataset.preset); break;
       case "seek-lyric-line": this.seekLyricLine(parseFloat(target.dataset.timeMs || "0")); break;
+      case "id3-set-tab": this.setId3Tab(target.dataset.id3Tab); break;
+      case "id3-toggle-collapse": this.toggleId3SidebarCollapse(); break;
+      case "id3-save": this.saveId3Sidebar(); break;
+      case "id3-reset": this.resetId3Sidebar(); break;
+      case "id3-enrich": this.enrichId3Sidebar(); break;
+      case "id3-add-txxx": this.addId3TxxxFrame(); break;
+      case "id3-remove-txxx": this.removeId3TxxxFrame(parseInt(target.dataset.txxxIdx, 10)); break;
       case "toggle-mobile-nav": this.toggleMobileNav(); break;
       case "close-mobile-nav": this.toggleMobileNav(false); break;
       case "set-download-mode": this.setDownloadMode(target.dataset.mode); break;
@@ -481,12 +503,19 @@ const App = {
       case "lib-batch-enrich": this.batchEnrichSelectedTracks(false); break;
       case "lib-batch-organize": this.batchEnrichSelectedTracks(true); break;
       case "lib-clear-selection": this.clearLibrarySelection(); break;
+      case "edit-tags":
       case "edit-lib-track":
         if (item) this.openLibraryTrackEditor(item.file_path);
         break;
       case "sync-library": this.syncLibraryNow(); break;
       case "open-deduplicator": this.openDeduplicatorModal(); break;
       case "export-catalog": this.exportCatalog(); break;
+      case "export-playlist-m3u":
+        if (typeof this.exportFilteredPlaylist === "function") this.exportFilteredPlaylist("m3u");
+        break;
+      case "export-playlist-pls":
+        if (typeof this.exportFilteredPlaylist === "function") this.exportFilteredPlaylist("pls");
+        break;
       case "switch-mgr-tab": this.switchManagerTab(target.dataset.sub); break;
       case "import-legacy-downloads": this.importLegacyDownloads(); break;
       case "scan-staging": this.scanStagingInbox(true); break;
@@ -517,6 +546,13 @@ const App = {
       case "export-diagnostics-bundle": this.exportDiagnosticsBundle(); break;
       case "check-updates": this.checkForUpdates(); break;
       case "toggle-audio-play": this.toggleAudioPlay(); break;
+      case "toggle-audio-mute":
+        if (typeof this.toggleAudioMute === "function") this.toggleAudioMute();
+        break;
+      case "pulse-spectrum-stage":
+        if (typeof this.triggerSpectrumImpulse === "function") this.triggerSpectrumImpulse();
+        if (typeof this.toggleDockEq === "function") this.toggleDockEq();
+        break;
       case "play-prev-track": this.playAdjacentTrack(-1); break;
       case "play-next-track": this.playAdjacentTrack(1); break;
       case "jump-to-playing-track": this.jumpToPlayingTrack(); break;
@@ -691,8 +727,9 @@ const App = {
       btnStart.textContent = pendingSelected > 0 ? `Baixar ${ext} (${pendingSelected})` : `Baixar ${ext}`;
     }
 
-    if (initial) {
+    if ((initial || !this._settingsInitialized) && snap && snap.settings) {
       this.populateSettingsControls(snap);
+      this._settingsInitialized = true;
     }
 
     if (!this.editorDirty && this.drawerMode === "queue") {
@@ -1328,6 +1365,10 @@ const App = {
   },
 
   scrollViewportToTop() {
+    if (window.StudioMotion) {
+      window.StudioMotion.scrollTo(0, { duration: 1.5 });
+      return;
+    }
     const vp = document.getElementById("main-content");
     if (vp) vp.scrollTo({ top: 0, behavior: "smooth" });
   },
@@ -1468,8 +1509,9 @@ const App = {
   switchView(viewKey, opts = {}) {
     const vp = document.getElementById("main-content");
     const prevView = this.activeView;
+    const motion = window.StudioMotion;
     if (vp && prevView) {
-      this.viewScrollTop[prevView] = vp.scrollTop || 0;
+      this.viewScrollTop[prevView] = motion && motion.lenis ? motion.lenis.scroll : (vp.scrollTop || 0);
     }
 
     const viewOrder = ["home", "library", "manager", "settings"];
@@ -1477,39 +1519,53 @@ const App = {
     const nextIdx = viewOrder.indexOf(viewKey);
     const dirCls = nextIdx >= 0 && prevIdx >= 0 && nextIdx < prevIdx ? "dir-backward" : "dir-forward";
 
-    this.activeView = viewKey;
-    document.querySelectorAll(".view").forEach((v) => {
-      const isTarget = v.id === `view-${viewKey}`;
-      v.classList.remove("dir-forward", "dir-backward");
-      v.classList.toggle("active", isTarget);
-      if (isTarget && prevView !== viewKey) {
-        v.classList.add(dirCls);
+    const performSwap = () => {
+      this.activeView = viewKey;
+      document.querySelectorAll(".view").forEach((v) => {
+        const isTarget = v.id === `view-${viewKey}`;
+        v.classList.remove("dir-forward", "dir-backward");
+        v.classList.toggle("active", isTarget);
+        if (isTarget && prevView !== viewKey) {
+          v.classList.add(dirCls);
+        }
+      });
+      document.querySelectorAll(".nav-btn, .mobile-nav-item").forEach((b) => {
+        const isAct = b.dataset.view === viewKey;
+        b.classList.toggle("active", isAct);
+        if (isAct) b.setAttribute("aria-current", "page");
+        else b.removeAttribute("aria-current");
+      });
+      this.toggleMobileNav(false);
+
+      if (!opts.fromHistory) {
+        const sub = viewKey === "manager" ? (this.activeManagerSub || "inbox") : "";
+        this.pushNavHistory(viewKey, sub);
       }
-    });
-    document.querySelectorAll(".nav-btn, .mobile-nav-item").forEach((b) => {
-      const isAct = b.dataset.view === viewKey;
-      b.classList.toggle("active", isAct);
-      if (isAct) b.setAttribute("aria-current", "page");
-      else b.removeAttribute("aria-current");
-    });
-    this.toggleMobileNav(false);
+      this.updateBreadcrumb();
 
-    if (!opts.fromHistory) {
-      const sub = viewKey === "manager" ? (this.activeManagerSub || "inbox") : "";
-      this.pushNavHistory(viewKey, sub);
+      if (vp) {
+        const savedY = opts.resetScroll ? 0 : (this.viewScrollTop[viewKey] || 0);
+        if (motion) {
+          motion.scrollTo(savedY, { immediate: true, force: true });
+        } else {
+          vp.scrollTop = savedY;
+        }
+        vp.classList.toggle("is-scrolled", savedY > 12);
+        const topBtn = document.getElementById("btn-scroll-top");
+        if (topBtn) topBtn.classList.toggle("hidden", savedY <= 260);
+      }
+
+      if (viewKey === "library") this.loadLibrary(true);
+      if (viewKey === "manager") this.initManagerView();
+    };
+
+    if (motion && typeof motion.transitionView === "function") {
+      motion.transitionView(performSwap, {
+        immediate: Boolean(opts.immediate || prevView === viewKey),
+      });
+    } else {
+      performSwap();
     }
-    this.updateBreadcrumb();
-
-    if (vp) {
-      const savedY = opts.resetScroll ? 0 : (this.viewScrollTop[viewKey] || 0);
-      vp.scrollTop = savedY;
-      vp.classList.toggle("is-scrolled", savedY > 12);
-      const topBtn = document.getElementById("btn-scroll-top");
-      if (topBtn) topBtn.classList.toggle("hidden", savedY <= 320);
-    }
-
-    if (viewKey === "library") this.loadLibrary(true);
-    if (viewKey === "manager") this.initManagerView();
   },
 
   async cycleTheme() {
@@ -1579,6 +1635,13 @@ const App = {
     }
     drawerEl.classList.toggle("open", open);
     document.getElementById("drawer-backdrop").classList.toggle("hidden", !open);
+    if (window.StudioMotion) {
+      if (open) {
+        window.StudioMotion.pauseMainScroll();
+      } else {
+        window.StudioMotion.resumeMainScroll();
+      }
+    }
     if (window.StudioA11y) {
       if (open && !wasOpen) {
         window.StudioA11y.trapFocus(drawerEl);
@@ -1655,10 +1718,15 @@ const App = {
     this.multiUrlExpanded = forceState !== null ? forceState : !this.multiUrlExpanded;
     const drawer = document.getElementById("multi-url-drawer");
     const lbl = document.getElementById("multi-url-btn-label");
-    if (drawer) drawer.classList.toggle("hidden", !this.multiUrlExpanded);
+    const btnSvg = document.querySelector("#btn-toggle-multi-url svg");
     if (lbl) lbl.textContent = this.multiUrlExpanded ? "Ocultar Multi-Links" : "Múltiplos Links";
     if (this.multiUrlExpanded) {
       this.renderExtraUrlSlots();
+    }
+    if (window.StudioMotion && drawer) {
+      window.StudioMotion.animateAccordion(drawer, this.multiUrlExpanded, btnSvg);
+    } else if (drawer) {
+      drawer.classList.toggle("hidden", !this.multiUrlExpanded);
     }
   },
 
@@ -1722,6 +1790,7 @@ const App = {
     } else {
       await this.api("analyze_input", allUrls[0]);
     }
+    await this.pollSnapshot(false);
   },
 
   async pasteToOmnibox() {
@@ -1881,6 +1950,9 @@ const App = {
     this.updateLibraryKpis(tracks);
     this.updateLibraryBatchBar();
     this.renderLibraryList();
+    if (typeof this.refreshId3SidebarTrackOptions === "function") {
+      this.refreshId3SidebarTrackOptions();
+    }
   },
 
   populateLibraryDropdownFilters(tracks) {
@@ -1945,35 +2017,15 @@ const App = {
 
   renderLibraryList() {
     const box = document.getElementById("library-container");
-    const q = (document.getElementById("library-search-input").value || "").trim().toLowerCase();
-    const tracks = (this.libraryCache || []).filter((t) => {
-      if (q) {
-        const hit =
-          (t.title || "").toLowerCase().includes(q) ||
-          (t.artist || "").toLowerCase().includes(q) ||
-          (t.album || "").toLowerCase().includes(q) ||
-          (t.genre || "").toLowerCase().includes(q) ||
-          (t.origin || "").toLowerCase().includes(q) ||
-          (t.isrc || "").toLowerCase().includes(q);
-        if (!hit) return false;
-      }
-      if (this.libGenreFilter && t.genre !== this.libGenreFilter) return false;
-      if (this.libArtistFilter && t.artist !== this.libArtistFilter) return false;
-      if (this.libFilter === "nacional" && t.origin !== "Nacional") return false;
-      if (this.libFilter === "internacional" && t.origin !== "Internacional") return false;
-      if (this.libFilter === "external" && !(t.source_origin === "external" || t.needs_review)) return false;
-      if (this.libFilter === "duplicates" && !t.duplicate_flag) return false;
-      if (this.libFilter === "no_lyrics" && t.has_lrc) return false;
-      if (this.libFilter === "bad_cover" && t.cover_quality === "ok") return false;
-      if (this.libFilter === "incomplete" && t.has_lrc && t.cover_quality === "ok") return false;
-      return true;
-    });
+    const filteredState =
+      typeof this.getFilteredLibraryState === "function"
+        ? this.getFilteredLibraryState()
+        : { tracks: this.libraryCache || [] };
+    const sorted = filteredState.tracks;
 
-    const sorted = [...tracks];
-    if (this.libSort === "artist") sorted.sort((a, b) => (a.artist || "").localeCompare(b.artist || "") || (a.title || "").localeCompare(b.title || ""));
-    else if (this.libSort === "title") sorted.sort((a, b) => (a.title || "").localeCompare(b.title || ""));
-    else if (this.libSort === "genre") sorted.sort((a, b) => (a.genre || "").localeCompare(b.genre || "") || (a.artist || "").localeCompare(b.artist || ""));
-    else if (this.libSort === "year") sorted.sort((a, b) => String(b.year || "").localeCompare(String(a.year || "")));
+    if (typeof this.updatePlaylistExportButtons === "function") {
+      this.updatePlaylistExportButtons(sorted.length);
+    }
 
     this.clearScopeRefs("library");
     if (!sorted.length) {
@@ -2022,7 +2074,7 @@ const App = {
         }
 
         return `
-        <article class="lib-card${isSel ? " is-selected" : ""}" data-track-path="${this.esc(t.file_path)}">
+        <article class="lib-card${isSel ? " is-selected" : ""}" data-tilt="6" data-track-path="${this.esc(t.file_path)}">
           <div class="lib-card-top">
             <div class="lib-art-stage" role="button" tabindex="0" data-action="play-track" data-ref="${refId}" aria-label="Reproduzir ${this.esc(t.title)}">
               <div class="lib-mini-vinyl" aria-hidden="true"></div>
@@ -2051,7 +2103,7 @@ const App = {
           </div>
 
           <div class="lib-btns">
-            <button type="button" class="btn btn-xs btn-primary lib-play-cta" data-action="play-track" data-ref="${refId}">${ICONS.play}<span>Ouvir</span></button>
+            <button type="button" class="btn btn-xs btn-primary lib-play-cta" data-magnetic="0.22" data-action="play-track" data-ref="${refId}">${ICONS.play}<span>Ouvir</span></button>
             <div class="lib-action-cluster">
               <button type="button" class="btn btn-xs btn-soft" data-action="edit-lib-track" data-ref="${refId}" title="Editar Ficha, Auto-Completar e Capa 1:1">Editar</button>
               <button type="button" class="btn btn-xs btn-subtle" data-action="inspect-track" data-ref="${refId}" title="Inspecionar Tags ID3v2.4">Tags</button>
@@ -2067,6 +2119,9 @@ const App = {
       ? `<div style="grid-column:1/-1;display:flex;justify-content:center;padding:10px 0;"><button type="button" class="btn btn-soft btn-sm" data-action="load-more-library">Mostrar mais faixas (${sorted.length - visibleTracks.length} restantes)</button></div>`
       : "";
     box.innerHTML = cardsHtml + loadMoreHtml;
+    if (window.StudioMotion) {
+      window.StudioMotion.refreshScene();
+    }
   },
 
   updateLibraryBatchBar() {
@@ -2395,28 +2450,81 @@ const App = {
   },
 };
 
-Object.assign(App, window.StudioAudioMixin || {}, window.StudioModalsMixin || {}, window.StudioManagerMixin || {});
+Object.assign(
+  App,
+  window.StudioAudioMixin || {},
+  window.StudioId3SidebarMixin || {},
+  window.StudioPlaylistExportMixin || {},
+  window.StudioModalsMixin || {},
+  window.StudioManagerMixin || {}
+);
+window.App = App;
 
-// Spherical Deep Petrol -> White hover orb tracker for capsule buttons
-const GRADIENT_HOVER_SEL = ".btn, .stage-tab, .cmd-trigger, .ghost-icon-btn, .nav-btn, .seg-btn, .pill-tab, .eq-preset-pill, .scroll-top-btn";
-const WIDE_SPHERE_SEL = ".nav-btn, .cmd-trigger";
-const updateButtonHoverOrigin = (e) => {
-  const el = e.target && e.target.closest ? e.target.closest(GRADIENT_HOVER_SEL) : null;
-  if (!el) return;
+// Cursor-centered expanding Deep Petrol -> White spherical hover tracker
+const GRADIENT_HOVER_SEL = [
+  ".btn",
+  ".stage-tab",
+  ".cmd-trigger",
+  ".ghost-icon-btn",
+  ".nav-btn",
+  ".seg-btn",
+  ".pill-tab",
+  ".eq-preset-pill",
+  ".scroll-top-btn",
+  ".play-circle-btn",
+  ".dock-step-btn",
+  ".topbar-crumb-btn",
+  ".topbar-clip-pill",
+].join(", ");
+
+const applySphereOrigin = (el, clientX, clientY) => {
+  if (!el || el.disabled || el.getAttribute("aria-disabled") === "true") return;
   const r = el.getBoundingClientRect();
   if (!r.width || !r.height) return;
-  const rx = Math.max(0, Math.min(1, (e.clientX - r.left) / r.width));
-  const ry = Math.max(0, Math.min(1, (e.clientY - r.top) / r.height));
-  if (el.matches(WIDE_SPHERE_SEL)) {
-    el.style.setProperty("--hx", `${(rx * 100).toFixed(1)}%`);
-    el.style.setProperty("--hy", `${(ry * 100).toFixed(1)}%`);
-  } else {
-    // Keep dark petrol sphere core gliding smoothly near the label while extremities fade to pure white
-    el.style.setProperty("--hx", `${(28 + rx * 44).toFixed(1)}%`);
-    el.style.setProperty("--hy", `${(28 + ry * 44).toFixed(1)}%`);
-  }
+  const x = Math.max(0, Math.min(r.width, clientX - r.left));
+  const y = Math.max(0, Math.min(r.height, clientY - r.top));
+  const dx = Math.max(x, r.width - x);
+  const dy = Math.max(y, r.height - y);
+  const diameter = Math.max(56, Math.ceil(Math.hypot(dx, dy) * 2.36));
+  el.style.setProperty("--hx", `${x.toFixed(1)}px`);
+  el.style.setProperty("--hy", `${y.toFixed(1)}px`);
+  el.style.setProperty("--hd", `${diameter}px`);
 };
-document.addEventListener("pointerenter", updateButtonHoverOrigin, true);
-document.addEventListener("pointermove", updateButtonHoverOrigin, { passive: true });
+
+let _hoverMoveRaf = 0;
+let _hoverPendingEl = null;
+let _hoverPendingX = 0;
+let _hoverPendingY = 0;
+
+document.addEventListener(
+  "pointerenter",
+  (e) => {
+    const el = e.target && e.target.closest ? e.target.closest(GRADIENT_HOVER_SEL) : null;
+    if (!el) return;
+    // Apply synchronously on entry so the sphere expands from the exact entry pixel on frame 1
+    applySphereOrigin(el, e.clientX, e.clientY);
+  },
+  true
+);
+
+document.addEventListener(
+  "pointermove",
+  (e) => {
+    const el = e.target && e.target.closest ? e.target.closest(GRADIENT_HOVER_SEL) : null;
+    if (!el) return;
+    _hoverPendingEl = el;
+    _hoverPendingX = e.clientX;
+    _hoverPendingY = e.clientY;
+    if (_hoverMoveRaf) return;
+    _hoverMoveRaf = window.requestAnimationFrame(() => {
+      _hoverMoveRaf = 0;
+      if (_hoverPendingEl) {
+        applySphereOrigin(_hoverPendingEl, _hoverPendingX, _hoverPendingY);
+      }
+    });
+  },
+  { passive: true }
+);
 
 document.addEventListener("DOMContentLoaded", () => App.init());
+

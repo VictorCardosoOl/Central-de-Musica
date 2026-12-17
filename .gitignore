@@ -48,5 +48,7 @@ desktop.ini
 *.part
 *.ytdl
 
-# Pasta local de referência de prototipagem UI
+# Pasta local de referência de prototipagem UI e dependências Node
 central-de-musica-1-de-dez-*/
+node_modules/
+Portfolio_Central_Studio/
