@@ -7,7 +7,6 @@
     "deploymentEnabled": false
   },
   "cleanUrls": false,
-  "trailingSlash": false,
   "headers": [
     {
       "source": "/sw.js",
