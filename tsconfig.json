@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "noEmit": true
   },
-  "include": ["server.ts", "src/**/*.ts", "api/**/*.ts"]
+  "include": ["apps/web/**/*.ts", "api/**/*.ts"]
 }

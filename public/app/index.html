@@ -56,186 +56,7 @@
   </div>
 
   <div class="app-shell">
-    <div class="sidebar-backdrop hidden" id="sidebar-backdrop" data-action="close-mobile-nav"></div>
-
-    <!-- SIDEBAR FIXA DE ESTÚDIO (ARQUITETURA EDITORIAL FLUIDA) -->
-    <aside class="sidebar" id="app-sidebar" aria-label="Navegação principal">
-      <div class="brand-header">
-        <div class="brand-identity">
-          <div class="brand-mark" aria-hidden="true">
-            <svg class="brand-mark-svg" viewBox="0 0 24 24" fill="none">
-              <line x1="4" y1="10" x2="4" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <line x1="8" y1="6.5" x2="8" y2="17.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <line x1="12" y1="3.5" x2="12" y2="20.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <line x1="16" y1="7.5" x2="16" y2="16.5" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-              <line x1="20" y1="10" x2="20" y2="14" stroke="currentColor" stroke-width="2" stroke-linecap="round"/>
-            </svg>
-          </div>
-          <div class="brand-copy">
-            <span class="brand-title">Central Studio</span>
-          </div>
-        </div>
-        <button type="button" class="ghost-icon-btn sidebar-close-btn" data-action="close-mobile-nav" aria-label="Fechar menu">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
-        </button>
-      </div>
-
-      <nav class="nav-list" aria-label="Seções do aplicativo">
-        <button type="button" class="nav-btn active" data-action="switch-view" data-view="home" data-tooltip="Início &amp; Fila" title="Início &amp; Fila" aria-current="page">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-          <span class="nav-label" data-flip-link>Início &amp; Fila</span>
-        </button>
-        <button type="button" class="nav-btn" data-action="switch-view" data-view="library" data-tooltip="Biblioteca" title="Biblioteca">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
-          <span class="nav-label" data-flip-link>Biblioteca</span>
-        </button>
-        <button type="button" class="nav-btn" data-action="switch-view" data-view="manager" data-tooltip="Curadoria" title="Curadoria">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
-          <span class="nav-label" data-flip-link>Curadoria</span>
-        </button>
-      </nav>
-
-      <!-- GERENCIADOR & INSPETOR DE TAGS ID3v2.4 AVANÇADAS NO PAINEL LATERAL -->
-      <section class="sidebar-id3-panel" id="sidebar-id3-panel" aria-label="Gerenciador de tags ID3v2.4">
-        <div class="sidebar-id3-header">
-          <div class="sidebar-id3-heading">
-            <span class="sidebar-id3-title">Tags ID3v2.4</span>
-            <span class="sidebar-id3-count" id="id3-frame-count">0 frames</span>
-          </div>
-          <button
-            type="button"
-            class="id3-collapse-btn"
-            id="id3-collapse-btn"
-            data-action="id3-toggle-collapse"
-            aria-expanded="true"
-            aria-controls="sidebar-id3-body"
-            title="Recolher ou expandir painel ID3v2.4"
-            aria-label="Recolher ou expandir painel de tags ID3v2.4"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="6 9 12 15 18 9"/></svg>
-          </button>
-        </div>
-
-        <div class="sidebar-id3-body" id="sidebar-id3-body">
-          <div class="id3-track-picker">
-            <label for="id3-track-select" class="sr-only">Faixa selecionada para inspeção ID3v2.4</label>
-            <select id="id3-track-select" class="id3-track-select" aria-label="Selecionar faixa para editar tags ID3v2.4"></select>
-          </div>
-
-          <div class="id3-tab-bar" role="tablist" aria-label="Grupos de frames ID3v2.4">
-            <button type="button" class="id3-tab-btn" role="tab" aria-selected="false" data-action="id3-set-tab" data-id3-tab="core">Essenciais</button>
-            <button type="button" class="id3-tab-btn active" role="tab" aria-selected="true" data-action="id3-set-tab" data-id3-tab="technical">Técnicas</button>
-            <button type="button" class="id3-tab-btn" role="tab" aria-selected="false" data-action="id3-set-tab" data-id3-tab="txxx">TXXX</button>
-          </div>
-
-          <div class="sidebar-id3-list" id="sidebar-id3-list" data-lenis-prevent>
-            <p class="id3-empty-note">Carregando frames ID3v2.4...</p>
-          </div>
-
-          <div class="sidebar-id3-actions">
-            <button type="button" class="btn btn-xs btn-cta id3-save-btn" id="id3-save-btn" data-action="id3-save" disabled>
-              Salvar ID3
-            </button>
-            <button type="button" class="btn btn-xs btn-subtle id3-aux-btn" id="id3-enrich-btn" data-action="id3-enrich" title="Completar campos técnicos oficiais">
-              Enriquecer
-            </button>
-            <button type="button" class="btn btn-xs btn-subtle id3-aux-btn hidden" id="id3-reset-btn" data-action="id3-reset" title="Descartar alterações não salvas">
-              Descartar
-            </button>
-          </div>
-        </div>
-      </section>
-
-      <div class="sidebar-bottom-stack">
-        <!-- PLAYER DE MÚSICA INTEGRADO NA SIDEBAR (ACIMA DE AJUSTES) -->
-        <section class="sidebar-player" id="bottom-player-dock" data-spectrum-state="idle" data-spectrum-energy="0.00" aria-label="Reprodutor de música">
-          <audio id="html5-audio" crossorigin="anonymous"></audio>
-          <div class="dock-now-playing">
-            <div class="dock-art-badge" id="dock-art-badge" role="button" tabindex="0" data-action="jump-to-playing-track" title="Mostrar faixa atual na Biblioteca" aria-label="Ir para a faixa atual na Biblioteca">
-              <div class="dock-vinyl-disc" aria-hidden="true"></div>
-              <img id="dock-art-img" class="dock-art-img hidden" alt="" />
-              <svg class="dock-art-icon" viewBox="0 0 24 24" aria-hidden="true">
-                <circle cx="12" cy="12" r="8"/>
-                <circle cx="12" cy="12" r="2"/>
-              </svg>
-            </div>
-            <div class="dock-track-meta" role="button" tabindex="0" data-action="toggle-dock-lyrics" title="Clique para abrir o palco de letras sincronizadas (.LRC)">
-              <div class="dock-title-row">
-                <strong id="dock-track-title">Selecione uma faixa</strong>
-                <span class="dock-lrc-pill" id="dock-lyrics-btn">LRC</span>
-              </div>
-              <div class="dock-lyric-ticker" id="dock-lyric-line">Escolha na Biblioteca</div>
-            </div>
-          </div>
-
-          <div class="dock-spectrum-stage" id="dock-spectrum-stage" data-action="pulse-spectrum-stage" title="Analisador de espectro acústico em tempo real (Web Audio API) — clique para abrir o EQ">
-            <canvas
-              id="dock-live-spectrum"
-              class="dock-live-spectrum"
-              width="448"
-              height="72"
-              role="img"
-              aria-label="Barras de espectro acústico reativas via Web Audio API"
-            ></canvas>
-          </div>
-
-          <div class="dock-wave-stage" id="dock-wave-stage">
-            <div class="dock-waveform-wrap" id="dock-waveform-wrap">
-              <div class="dock-waveform-bars" id="dock-waveform-bars" aria-hidden="true">
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-                <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
-              </div>
-              <input type="range" id="dock-seek" min="0" max="1000" value="0" aria-label="Posição da faixa" />
-            </div>
-            <span class="mono-time" id="dock-time-lbl">00:00 / 00:00</span>
-          </div>
-
-          <div class="sidebar-player-controls-row">
-            <div class="dock-transport-group" role="group" aria-label="Controles de reprodução">
-              <button type="button" class="dock-step-btn" id="dock-prev-btn" data-action="play-prev-track" title="Faixa anterior" aria-label="Faixa anterior">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
-              </button>
-              <button type="button" class="play-circle-btn" id="dock-play-btn" data-magnetic="0.28" data-action="toggle-audio-play" title="Reproduzir ou pausar" aria-label="Reproduzir ou pausar música">
-                <svg id="dock-play-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
-              </button>
-              <button type="button" class="dock-step-btn" id="dock-next-btn" data-action="play-next-track" title="Próxima faixa" aria-label="Próxima faixa">
-                <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
-              </button>
-            </div>
-
-            <div class="dock-vol-group" id="dock-vol-group" style="--vol-pct: 88%;" title="Volume">
-              <button type="button" class="dock-vol-mute-btn" id="dock-vol-mute" data-action="toggle-audio-mute" aria-label="Silenciar ou restaurar volume" title="Silenciar / Restaurar volume">
-                <svg class="dock-vol-icon" viewBox="0 0 24 24" aria-hidden="true">
-                  <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
-                  <path class="vol-wave-low" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
-                  <path class="vol-wave-high" d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/>
-                  <line class="vol-mute-slash" x1="22" y1="9" x2="16" y2="15"/>
-                  <line class="vol-mute-slash" x1="16" y1="9" x2="22" y2="15"/>
-                </svg>
-              </button>
-              <div class="dock-vol-track" id="dock-vol-track">
-                <div class="dock-vol-fill" aria-hidden="true"></div>
-                <input type="range" id="dock-vol" min="0" max="100" value="88" class="vol-slider" aria-label="Volume do player" />
-              </div>
-              <span class="dock-vol-readout" id="dock-vol-readout" aria-live="polite">88%</span>
-            </div>
-
-            <button type="button" class="dock-spectrum-trigger" id="dock-eq-trigger" data-action="toggle-dock-eq" title="Clique para abrir o Equalizador Paramétrico de 3 Bandas (Low / Mid / Air)" aria-label="Abrir Equalizador Paramétrico de 3 Bandas">
-              <span class="dock-eq-tag" id="dock-eq-badge">EQ</span>
-            </button>
-          </div>
-        </section>
-
-        <button type="button" class="nav-btn sidebar-settings-btn" data-action="switch-view" data-view="settings" data-tooltip="Ajustes &amp; DSP" title="Ajustes &amp; DSP">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
-          <span class="nav-label" data-flip-link>Ajustes &amp; DSP</span>
-        </button>
-      </div>
-    </aside>
-
-    <!-- PALCO PRINCIPAL (CANVAS EDITORIAL BRANCO PURO / PORCELANA) -->
+    <!-- PALCO PRINCIPAL (CANVAS EDITORIAL BRANCO PURO / PORCELANA — SEM SIDEBAR) -->
     <div class="main-area">
       <!-- BARRA DE PROGRESSO DE LEITURA (MIX-BLEND-DIFFERENCE + SPRING PHYSICS) -->
       <div class="studio-scroll-progress" id="studio-scroll-progress" aria-hidden="true"></div>
@@ -243,9 +64,6 @@
       <!-- BARRA SUPERIOR EDITORIAL (ESTILO SAVIOM / IMAGE 9) -->
       <header class="topbar">
         <div class="topbar-left">
-          <button type="button" class="ghost-icon-btn mobile-menu-btn" id="btn-mobile-menu" data-action="toggle-mobile-nav" title="Recolher ou expandir menu lateral (Ctrl+B)" aria-label="Recolher ou expandir menu de navegação" aria-expanded="true" aria-controls="app-sidebar">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="3" y1="6" x2="21" y2="6"/><line x1="3" y1="12" x2="21" y2="12"/><line x1="3" y1="18" x2="21" y2="18"/></svg>
-          </button>
           <h1 class="topbar-heading"><button type="button" class="topbar-crumb-btn" id="topbar-title" data-action="breadcrumb-parent">Início &amp; Fila</button></h1>
           <span class="topbar-breadcrumb-sep hidden" id="topbar-sub-sep" aria-hidden="true">/</span>
           <span class="topbar-subcrumb hidden" id="topbar-subcrumb"></span>
@@ -359,7 +177,10 @@
                 <span class="stage-dot" id="stage-dot-pending" aria-hidden="true"></span>
                 <span>Em andamento</span>
                 <span class="stage-badge" id="badge-pending-count">0</span>
-                <span class="stage-badge error hidden" id="badge-failed-count">0</span>
+              </button>
+              <button type="button" class="stage-retry-pill hidden" id="btn-stage-retry-failed" data-action="retry-failed" title="Tentar baixar novamente todas as músicas com erro">
+                <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                <span id="stage-retry-failed-label">0 erros · Tentar todos</span>
               </button>
               <button type="button" class="stage-tab" role="tab" aria-selected="false" data-action="set-queue-stage" data-stage="completed" id="tab-queue-completed">
                 <svg viewBox="0 0 24 24" aria-hidden="true"><polyline points="20 6 9 17 4 12"/></svg>
@@ -522,6 +343,15 @@
               </div>
             </div>
 
+            <!-- AVISO PARA MIXES DINÂMICOS DO YOUTUBE -->
+            <div class="mix-notice-banner hidden" id="queue-mix-notice" role="note">
+              <div class="mix-notice-copy">
+                <strong>Mix dinâmico do YouTube detectado</strong>
+                <span id="queue-mix-notice-text">Mixes são gerados automaticamente e podem incluir faixas extras. Limitamos às 25 iniciais — marque apenas as desejadas ou configure cookies.txt em Ajustes.</span>
+              </div>
+              <button type="button" class="btn btn-xs btn-subtle" data-action="queue-select-none">Desmarcar todas</button>
+            </div>
+
             <!-- CARD DA LISTA (EM ANDAMENTO ou CONCLUÍDOS) -->
             <div class="queue-card">
               <div class="queue-toolbar">
@@ -530,8 +360,10 @@
                   <div class="pill-tabs" id="queue-cat-tabs" role="tablist" aria-label="Filtro por categoria">
                     <button type="button" class="pill-tab active" role="tab" aria-selected="true" data-action="set-queue-cat" data-cat="Todos">Todos</button>
                     <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="set-queue-cat" data-cat="Álbuns">Álbuns</button>
+                    <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="set-queue-cat" data-cat="EPs">EPs</button>
                     <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="set-queue-cat" data-cat="Singles">Singles</button>
                     <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="set-queue-cat" data-cat="Vídeos">Vídeos</button>
+                    <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="set-queue-cat" data-cat="Erros">Com erro</button>
                   </div>
                 </div>
                 <div class="queue-toolbar-right" id="queue-pending-actions">
@@ -671,6 +503,110 @@
 
           <!-- LISTA / GRADE FLUIDA DO ACERVO -->
           <div class="library-grid" id="library-container"></div>
+        </section>
+
+        <!-- VISTA 2A: PLAYLISTS & EXPORTAÇÃO PARA ITUNES / APPLE MUSIC / IPHONE -->
+        <section class="view" id="view-playlists">
+          <div class="editorial-section-divider view-section-head">
+            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+            <span class="editorial-index">01 — Playlists &amp; iPhone</span>
+            <span class="editorial-line" aria-hidden="true"></span>
+          </div>
+
+          <div class="pl-workspace-grid">
+            <div class="pl-builder-card">
+              <div class="pl-card-head">
+                <div>
+                  <h2>Gerar Arquivo de Playlist</h2>
+                  <p class="muted-sm">Escolha uma playlist baixada ou toda a biblioteca, marque as faixas desejadas e exporte em formato compatível com Apple Music / iTunes e players Hi-Fi.</p>
+                </div>
+                <span class="mini-tag" id="pl-selected-count">0 faixa(s) selecionada(s)</span>
+              </div>
+
+              <div class="pl-sources-wrap">
+                <span class="pl-section-label">Origem das músicas</span>
+                <div class="pill-tabs" id="pl-source-pills"></div>
+              </div>
+
+              <div class="pl-meta-row">
+                <label class="stg-field pl-name-field">
+                  <span>Nome da Playlist</span>
+                  <input type="text" id="pl-name-input" class="compact-input" placeholder="Ex: Favoritas do YouTube" />
+                </label>
+                <label class="stg-field pl-search-field">
+                  <span>Filtrar faixas</span>
+                  <input type="search" id="pl-search-input" class="compact-input" placeholder="Buscar por título, artista ou álbum..." />
+                </label>
+              </div>
+
+              <div class="pl-toolbar-row">
+                <div class="toolbar-actions">
+                  <button type="button" class="btn btn-xs btn-subtle" data-action="pl-select-all">Marcar visíveis</button>
+                  <button type="button" class="btn btn-xs btn-subtle" data-action="pl-select-none">Desmarcar visíveis</button>
+                </div>
+                <label class="check-item pl-itunes-toggle">
+                  <input type="checkbox" id="pl-chk-itunes-copy" />
+                  <span>Copiar faixas para a pasta automática do iTunes</span>
+                </label>
+              </div>
+              <p class="pl-itunes-note muted-sm" id="pl-itunes-status"></p>
+
+              <div class="pl-tracks-scroll" id="pl-tracks-list" data-lenis-prevent></div>
+
+              <div class="pl-export-bar">
+                <button type="button" class="btn btn-sm btn-primary" data-action="pl-export" data-pl-fmt="m3u8">Exportar .M3U8 (iTunes / Apple Music)</button>
+                <button type="button" class="btn btn-sm btn-soft" data-action="pl-export" data-pl-fmt="xml">Exportar .XML (Apple Music / iTunes)</button>
+                <button type="button" class="btn btn-sm btn-subtle" data-action="pl-export" data-pl-fmt="pls">Exportar .PLS</button>
+                <button type="button" class="btn btn-sm btn-subtle" data-action="pl-open-folder">Abrir Pasta</button>
+              </div>
+              <p class="pl-export-feedback muted-sm hidden" id="pl-export-feedback"></p>
+            </div>
+
+            <aside class="pl-guide-card" aria-label="Guia para passar playlists do PC para o iPhone">
+              <span class="pl-section-label">Sincronização PC → iPhone</span>
+              <h3>Como enviar esta playlist para o iPhone</h3>
+
+              <div class="pl-warning-box" role="note">
+                <strong>Sobre arquivos .M3U8 e .XML:</strong>
+                <p>O app Música do iPhone <strong>não importa arquivos de playlist soltos</strong> diretamente (WhatsApp, e-mail ou Arquivos). A transferência sempre passa pela sincronização do Apple Music ou Dispositivos Apple / iTunes no PC.</p>
+              </div>
+
+              <div class="pill-tabs" id="pl-guide-tabs" role="tablist" aria-label="Método de sincronização">
+                <button type="button" class="pill-tab active" role="tab" aria-selected="true" data-action="pl-guide-mode" data-guide="cloud">Apple Music (Nuvem)</button>
+                <button type="button" class="pill-tab" role="tab" aria-selected="false" data-action="pl-guide-mode" data-guide="usb">Músicas Locais (Cabo USB)</button>
+              </div>
+
+              <ol class="pl-guide-steps" id="pl-guide-cloud">
+                <li>
+                  <strong>1. No PC (app Apple Music):</strong>
+                  <span>Importe o arquivo <code>.m3u8</code> ou <code>.xml</code> em <em>Arquivo → Biblioteca → Importar Playlist</em>. Depois clique em <code>...</code> → Configurações → Geral e ative <strong>Sincronizar Biblioteca</strong>.</span>
+                </li>
+                <li>
+                  <strong>2. No iPhone:</strong>
+                  <span>Vá em <em>Ajustes → Apps → Música</em> e ative <strong>Sincronizar Biblioteca</strong>.</span>
+                </li>
+                <li>
+                  <strong>Verificação:</strong>
+                  <span>Abra o app Música no iPhone e entre em <strong>Playlists</strong>. A lista aparece automaticamente em alguns instantes.</span>
+                </li>
+              </ol>
+
+              <ol class="pl-guide-steps hidden" id="pl-guide-usb">
+                <li>
+                  <strong>1. Importe no PC e conecte via USB:</strong>
+                  <span>No Windows 11, crie/importe a playlist no <strong>Apple Music</strong> (ou <strong>iTunes</strong> clássico). Conecte o iPhone via cabo USB, abra <strong>Dispositivos Apple</strong> e toque em <strong>Confiar</strong> no celular.</span>
+                </li>
+                <li>
+                  <strong>2. Selecione a playlist:</strong>
+                  <span>Clique no ícone do iPhone, abra a aba <strong>Música</strong>, marque <em>Sincronizar músicas</em> e escolha <em>Playlists, artistas, álbuns e gêneros selecionados</em>, marcando apenas sua playlist.</span>
+                </li>
+                <li>
+                  <strong>3. Aplique a sincronização:</strong>
+                  <span>Clique em <strong>Aplicar</strong> (ou <strong>Sincronizar</strong>) no canto inferior direito e aguarde concluir antes de remover o cabo. As músicas ficarão disponíveis offline.</span>
+                </li>
+              </ol>
+            </aside>
+          </div>
         </section>
 
         <!-- VISTA 2B: CURADORIA DA BIBLIOTECA & MONTADOR DE ÁLBUNS -->
@@ -1095,10 +1031,84 @@
     </div>
   </aside>
 
-  <!-- Player de música movido para a sidebar (acima de Ajustes & DSP) -->
+  <!-- MINI-PLAYER COMPACTO ACOPLADO ACIMA DA BARRA INFERIOR (REVELA AO TOCAR) -->
+  <section class="mini-player-bar hidden" id="bottom-player-dock" data-spectrum-state="idle" data-spectrum-energy="0.00" aria-label="Reprodutor de música">
+    <audio id="html5-audio" crossorigin="anonymous"></audio>
+    <div class="dock-now-playing">
+      <div class="dock-art-badge" id="dock-art-badge" role="button" tabindex="0" data-action="jump-to-playing-track" title="Mostrar faixa atual na Biblioteca" aria-label="Ir para a faixa atual na Biblioteca">
+        <div class="dock-vinyl-disc" aria-hidden="true"></div>
+        <img id="dock-art-img" class="dock-art-img hidden" alt="" />
+        <svg class="dock-art-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <circle cx="12" cy="12" r="8"/>
+          <circle cx="12" cy="12" r="2"/>
+        </svg>
+      </div>
+      <div class="dock-track-meta" role="button" tabindex="0" data-action="toggle-dock-lyrics" title="Clique para abrir o palco de letras sincronizadas (.LRC)">
+        <div class="dock-title-row">
+          <strong id="dock-track-title">Selecione uma faixa</strong>
+          <span class="dock-lrc-pill" id="dock-lyrics-btn">LRC</span>
+        </div>
+        <div class="dock-lyric-ticker" id="dock-lyric-line">Escolha na Biblioteca</div>
+      </div>
+    </div>
 
-  <!-- NAVEGAÇÃO INFERIOR MÓVEL (< 768px) -->
-  <nav class="mobile-bottom-nav" aria-label="Navegação inferior móvel">
+    <div class="dock-transport-group" role="group" aria-label="Controles de reprodução">
+      <button type="button" class="dock-step-btn" id="dock-prev-btn" data-action="play-prev-track" title="Faixa anterior" aria-label="Faixa anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="19 20 9 12 19 4 19 20"/><line x1="5" y1="19" x2="5" y2="5"/></svg>
+      </button>
+      <button type="button" class="play-circle-btn" id="dock-play-btn" data-magnetic="0.28" data-action="toggle-audio-play" title="Reproduzir ou pausar" aria-label="Reproduzir ou pausar música">
+        <svg id="dock-play-svg" viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 3 19 12 5 21 5 3" fill="currentColor"/></svg>
+      </button>
+      <button type="button" class="dock-step-btn" id="dock-next-btn" data-action="play-next-track" title="Próxima faixa" aria-label="Próxima faixa">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="5 4 15 12 5 20 5 4"/><line x1="19" y1="5" x2="19" y2="19"/></svg>
+      </button>
+    </div>
+
+    <div class="dock-wave-stage" id="dock-wave-stage">
+      <div class="dock-waveform-wrap" id="dock-waveform-wrap">
+        <div class="dock-waveform-bars" id="dock-waveform-bars" aria-hidden="true">
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+          <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+        </div>
+        <input type="range" id="dock-seek" min="0" max="1000" value="0" aria-label="Posição da faixa" />
+      </div>
+      <span class="mono-time" id="dock-time-lbl">00:00 / 00:00</span>
+    </div>
+
+    <div class="dock-spectrum-stage mini-player-spectrum" id="dock-spectrum-stage" data-action="pulse-spectrum-stage" title="Analisador de espectro acústico em tempo real">
+      <canvas id="dock-live-spectrum" class="dock-live-spectrum" width="224" height="36" role="img" aria-label="Barras de espectro acústico"></canvas>
+    </div>
+
+    <div class="dock-vol-group" id="dock-vol-group" style="--vol-pct: 88%;" title="Volume">
+      <button type="button" class="dock-vol-mute-btn" id="dock-vol-mute" data-action="toggle-audio-mute" aria-label="Silenciar ou restaurar volume" title="Silenciar / Restaurar volume">
+        <svg class="dock-vol-icon" viewBox="0 0 24 24" aria-hidden="true">
+          <polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"/>
+          <path class="vol-wave-low" d="M15.54 8.46a5 5 0 0 1 0 7.07"/>
+          <path class="vol-wave-high" d="M18.8 5.2a9.5 9.5 0 0 1 0 13.6"/>
+          <line class="vol-mute-slash" x1="22" y1="9" x2="16" y2="15"/>
+          <line class="vol-mute-slash" x1="16" y1="9" x2="22" y2="15"/>
+        </svg>
+      </button>
+      <div class="dock-vol-track" id="dock-vol-track">
+        <div class="dock-vol-fill" aria-hidden="true"></div>
+        <input type="range" id="dock-vol" min="0" max="100" value="88" class="vol-slider" aria-label="Volume do player" />
+      </div>
+      <span class="dock-vol-readout" id="dock-vol-readout" aria-live="polite">88%</span>
+    </div>
+
+    <button type="button" class="dock-spectrum-trigger" id="dock-eq-trigger" data-action="toggle-dock-eq" title="Equalizador Paramétrico de 3 Bandas" aria-label="Abrir Equalizador Paramétrico de 3 Bandas">
+      <span class="dock-eq-tag" id="dock-eq-badge">EQ</span>
+    </button>
+
+    <button type="button" class="ghost-icon-btn mini-player-close-btn" data-action="close-mini-player" title="Fechar reprodutor" aria-label="Fechar reprodutor">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  </section>
+
+  <!-- NAVEGAÇÃO PRINCIPAL INFERIOR -->
+  <nav class="mobile-bottom-nav" aria-label="Navegação principal inferior">
     <button type="button" class="mobile-nav-item active" data-action="switch-view" data-view="home" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <span>Início</span>
@@ -1106,6 +1116,10 @@
     <button type="button" class="mobile-nav-item" data-action="switch-view" data-view="library">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2z"/></svg>
       <span>Biblioteca</span>
+    </button>
+    <button type="button" class="mobile-nav-item" data-action="switch-view" data-view="playlists">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/><line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/></svg>
+      <span>Playlists</span>
     </button>
     <button type="button" class="mobile-nav-item" data-action="switch-view" data-view="manager">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/><line x1="12" y1="11" x2="12" y2="17"/><line x1="9" y1="14" x2="15" y2="14"/></svg>
@@ -1167,8 +1181,8 @@
   <script src="a11y.js"></script>
   <script src="modules/constants.js"></script>
   <script src="modules/audio-engine.js"></script>
-  <script src="modules/id3-sidebar.js"></script>
   <script src="modules/playlist-export.js"></script>
+  <script src="modules/playlists-view.js"></script>
   <script src="modules/modals.js"></script>
   <script src="modules/manager-view.js"></script>
   <script src="modules/motion-system.js"></script>

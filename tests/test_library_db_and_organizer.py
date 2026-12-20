@@ -16,7 +16,7 @@ import unittest
 
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import _bootstrap  # noqa: F401
 
 from library_db import MediaHistoryDB
 from library_organizer import (
@@ -523,6 +523,38 @@ class LibraryOrganizerAndDBTestSuite(unittest.TestCase):
             vid = entries[0].video_id
             found_ids = db.get_existing_video_ids([vid, "nonexistent_id"])
             self.assertEqual(found_ids, {vid})
+
+    def test_anavitoria_foreign_isrc_still_classified_as_nacional(self) -> None:
+        self.assertEqual(
+            detect_origin(
+                artist="ANAVITÓRIA",
+                title="3 am | espirais da repetição",
+                album="claraboia",
+                genre="Pop",
+                isrc="QZES92512345",
+            ),
+            "Nacional",
+        )
+        self.assertEqual(
+            detect_origin(
+                artist="Anavitoria",
+                title="búzios",
+                album="claraboia",
+                genre="MPB",
+                isrc="USRC12500001",
+            ),
+            "Nacional",
+        )
+        self.assertEqual(
+            detect_origin(
+                artist="Daft Punk",
+                title="Instant Crush",
+                album="Random Access Memories",
+                genre="Electronic",
+                isrc="USQX91300105",
+            ),
+            "Internacional",
+        )
 
 
 if __name__ == "__main__":

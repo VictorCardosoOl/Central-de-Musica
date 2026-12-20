@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import _bootstrap  # noqa: F401
 
 from enrichment import (
     clean_album_name,
@@ -237,6 +237,56 @@ class EnrichmentTestSuite(unittest.TestCase):
             format_instrumental_title("Frédéric Chopin", "Chopin - Nocturne Op. 9 No. 2"),
             "Chopin - Nocturne Op. 9 No. 2",
         )
+
+    def test_album_hint_prioritizes_exact_album_and_baseline_jpeg_cover(self) -> None:
+        from io import BytesIO
+        from PIL import Image
+        from metadata_engine import _ensure_baseline_square_cover
+
+        def _fake_json(url: str, timeout: int = 7):
+            if "api.deezer.com/search" in url:
+                return {
+                    "data": [
+                        {
+                            "id": 1,
+                            "title": "Singular",
+                            "title_short": "Singular",
+                            "artist": {"name": "ANAVITÓRIA"},
+                            "album": {"id": 10, "title": "ANAVITÓRIA", "cover_xl": "https://cdn.example/2016.jpg"},
+                        },
+                        {
+                            "id": 2,
+                            "title": "Singular",
+                            "title_short": "Singular",
+                            "artist": {"name": "ANAVITÓRIA"},
+                            "album": {"id": 20, "title": "claraboia", "cover_xl": "https://cdn.example/2025.jpg"},
+                        },
+                    ]
+                }
+            if "api.deezer.com/album/20" in url:
+                return {"release_date": "2025-09-01", "nb_tracks": 13, "genres": {"data": [{"name": "MPB"}]}}
+            return {}
+
+        with patch("enrichment._http_get_json", side_effect=_fake_json), patch(
+            "enrichment._http_get_bytes", return_value=b"cov2025"
+        ):
+            m = fetch_official_catalog_metadata("ANAVITÓRIA", "Singular", album_hint="claraboia")
+        self.assertIsNotNone(m)
+        assert m is not None
+        self.assertEqual(m.album, "claraboia")
+        self.assertEqual(m.artwork_1000_url, "https://cdn.example/2025.jpg")
+
+        # Gera JPEG progressivo não-quadrado com EXIF e garante conversão para baseline RGB 800x800 sem EXIF/ICC
+        buf = BytesIO()
+        Image.new("RGBA", (1200, 675), (20, 80, 90, 255)).convert("RGB").save(buf, format="JPEG", progressive=True)
+        out = _ensure_baseline_square_cover(buf.getvalue())
+        with Image.open(BytesIO(out)) as check_im:
+            self.assertEqual(check_im.format, "JPEG")
+            self.assertEqual(check_im.mode, "RGB")
+            self.assertEqual(check_im.size, (800, 800))
+            self.assertFalse(bool(check_im.info.get("progressive")))
+            self.assertNotIn("exif", check_im.info)
+            self.assertNotIn("icc_profile", check_im.info)
 
 
 if __name__ == "__main__":

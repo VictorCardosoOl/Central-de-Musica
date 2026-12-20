@@ -225,7 +225,7 @@ FAVICON_SVG = """<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" rol
 def generate_all_icons(project_root: Path | None = None) -> dict[str, Path]:
     root = (project_root or Path(__file__).resolve().parent.parent).resolve()
     assets_dir = root / "assets"
-    ui_assets_dir = root / "ui" / "assets"
+    ui_assets_dir = root / "packages" / "studio-ui" / "assets"
     assets_dir.mkdir(parents=True, exist_ok=True)
     ui_assets_dir.mkdir(parents=True, exist_ok=True)
 

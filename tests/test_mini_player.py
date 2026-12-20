@@ -4,6 +4,7 @@ import tempfile
 import unittest
 from pathlib import Path
 
+import _bootstrap  # noqa: F401
 from mini_player import get_lyric_at_timestamp, load_lyrics_for_media, parse_lrc_content
 
 

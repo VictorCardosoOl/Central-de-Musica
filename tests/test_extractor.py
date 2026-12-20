@@ -13,7 +13,7 @@ import unittest
 from pathlib import Path
 from unittest.mock import MagicMock, patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import _bootstrap  # noqa: F401
 
 from extractor import SmartMediaExtractor, _is_non_music_noise_entry, format_duration
 from security import analyze_and_validate_url
@@ -115,7 +115,118 @@ class ExtractorTestSuite(unittest.TestCase):
             ext = SmartMediaExtractor()
             col = ext.detect_url("https://youtube.com/playlist?list=RDLIQz6zZi7R0&playnext=1&si=fULDyPTCL9YjtCxI")
             self.assertEqual(len(col.items), 2)
+            self.assertTrue(col.is_mix)
+            self.assertTrue(bool(col.mix_notice))
             self.assertEqual(called_urls[0], "https://www.youtube.com/watch?v=LIQz6zZi7R0&list=RDLIQz6zZi7R0")
+            # Garante que cada faixa individual usa URL limpa sem &list=RD...
+            self.assertEqual(col.items[0].url, "https://www.youtube.com/watch?v=LIQz6zZi7R0")
+
+    def test_mix_caps_playlistend_at_25_and_ytmusic_discography_groups_albums(self) -> None:
+        captured_opts: list[dict] = []
+
+        def _make_ydl(opts: dict):
+            captured_opts.append(dict(opts))
+            m = MagicMock()
+
+            def _extract(url: str, download: bool = False):
+                if "list=RDK-" in url:
+                    return {
+                        "title": "Mix - Bésame",
+                        "entries": [
+                            {"id": f"vid000000{i:02d}", "title": f"Track {i}", "uploader": "Artist"}
+                            for i in range(5)
+                        ],
+                    }
+                if url.endswith("/releases"):
+                    return {
+                        "uploader": "Daft Punk - Topic",
+                        "entries": [
+                            {"id": "OLAK5uy_alb1", "title": "Album - Discovery", "ie_key": "YoutubeTab", "url": "https://www.youtube.com/playlist?list=OLAK5uy_alb1"},
+                        ],
+                    }
+                if "OLAK5uy_alb1" in url:
+                    return {
+                        "title": "Album - Discovery",
+                        "release_date": "20010312",
+                        "entries": [
+                            {"id": "FGBhQbmPwH8", "title": "One More Time", "duration": 320},
+                            {"id": "a5uQMwRMHcs", "title": "Harder, Better, Faster, Stronger", "duration": 225},
+                            {"id": "sOS9aOIXPEk", "title": "Something About Us", "duration": 231},
+                        ],
+                    }
+                return None
+
+            m.__enter__.return_value.extract_info.side_effect = _extract
+            return m
+
+        with patch("yt_dlp.YoutubeDL", side_effect=_make_ydl), patch("extractor.fetch_thumbnail_bytes", return_value=None), patch(
+            "extractor._fetch_ytmusic_artist_releases_innertube", return_value=("", [])
+        ):
+            ext = SmartMediaExtractor()
+            mix_col = ext.detect_url("https://youtube.com/playlist?list=RDK-Y3afQINFA&playnext=1")
+            self.assertTrue(mix_col.is_mix)
+            self.assertEqual(captured_opts[0].get("playlistend"), 25)
+
+            discog = ext.detect_url("https://music.youtube.com/channel/UC_kRDKYrUlrbtrSiyu5Tflg")
+            self.assertTrue(discog.group_by_album)
+            self.assertEqual(len(discog.items), 3)
+            self.assertEqual(discog.items[0].album_name, "Discovery")
+            self.assertEqual(discog.items[0].release_year, "2001")
+            self.assertTrue(discog.items[0].raw_info.get("force_album_folder"))
+            self.assertEqual(discog.items[0].url, "https://www.youtube.com/watch?v=FGBhQbmPwH8")
+
+    def test_ytmusic_innertube_merges_albums_eps_and_singles(self) -> None:
+        it_releases = [
+            {
+                "title": "claraboia",
+                "year": "2025",
+                "release_type": "Álbum",
+                "playlist_id": "OLAK5uy_album1",
+                "thumbnail_url": "https://lh3.googleusercontent.com/abc=w1000-h1000-l90-rj",
+            },
+            {
+                "title": "EP Ao Vivo",
+                "year": "2024",
+                "release_type": "EP",
+                "playlist_id": "OLAK5uy_ep1",
+                "thumbnail_url": "https://lh3.googleusercontent.com/ep=w1000-h1000-l90-rj",
+            },
+            {
+                "title": "Meu Single",
+                "year": "2023",
+                "release_type": "Single",
+                "playlist_id": "OLAK5uy_single1",
+                "thumbnail_url": "https://lh3.googleusercontent.com/sg=w1000-h1000-l90-rj",
+            },
+        ]
+
+        def _make_ydl(_opts):
+            m = MagicMock()
+            m.__enter__.return_value = m
+
+            def _extract(url, download=False):
+                if "OLAK5uy_album1" in url:
+                    return {"title": "claraboia", "entries": [{"id": "aaaaaaaaaaa", "title": "Track A", "duration": 200}]}
+                if "OLAK5uy_ep1" in url:
+                    return {"title": "EP Ao Vivo", "entries": [{"id": "bbbbbbbbbbb", "title": "Track B", "duration": 180}]}
+                if "OLAK5uy_single1" in url:
+                    return {"title": "Meu Single", "entries": [{"id": "ccccccccccc", "title": "Track C", "duration": 160}]}
+                return {"entries": []}
+
+            m.extract_info.side_effect = _extract
+            return m
+
+        with patch("extractor._fetch_ytmusic_artist_releases_innertube", return_value=("ANAVITÓRIA", it_releases)), patch(
+            "yt_dlp.YoutubeDL", side_effect=_make_ydl
+        ), patch("extractor.fetch_thumbnail_bytes", return_value=None):
+            col = SmartMediaExtractor().detect_url("https://music.youtube.com/channel/UC1234567890123456789012")
+
+        self.assertTrue(col.group_by_album)
+        cats = {it.album_name: it.category for it in col.items}
+        self.assertEqual(cats["claraboia"], "Álbuns")
+        self.assertEqual(cats["EP Ao Vivo"], "EPs")
+        self.assertEqual(cats["Meu Single"], "Singles")
+        self.assertIn("=w1000-h1000-l90-rj", col.items[0].raw_info.get("ytmusic_album_cover_url", ""))
 
 
 if __name__ == "__main__":

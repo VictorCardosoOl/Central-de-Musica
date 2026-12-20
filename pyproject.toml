@@ -25,7 +25,7 @@ dev = [
 ]
 
 [tool.setuptools.packages.find]
-where = ["src"]
+where = ["apps/desktop"]
 
 [tool.ruff]
 line-length = 120

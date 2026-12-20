@@ -244,9 +244,8 @@ window.StudioAudioMixin = {
   async playTrack(filePath, title = "", artist = "") {
     if (!filePath) return;
     this.currentPlayingPath = filePath;
-    if (typeof this.syncId3SidebarToTrack === "function") {
-      this.syncId3SidebarToTrack(filePath, false);
-    }
+    const dockEl = document.getElementById("bottom-player-dock");
+    if (dockEl) dockEl.classList.remove("hidden");
 
     const res = await this.api("prepare_stream", filePath);
     if (!res || !res.ok) {
@@ -307,10 +306,8 @@ window.StudioAudioMixin = {
     const audio = document.getElementById("html5-audio");
     if (!audio) return;
     if (!audio.src || !this.currentPlayingPath) {
-      const selectedPath = this.id3SelectedPath;
       const list = this.libraryCache || [];
-      const firstTrack =
-        (selectedPath && list.find((t) => t.file_path === selectedPath)) || list[0];
+      const firstTrack = list[0];
       if (firstTrack) {
         this.playTrack(firstTrack.file_path, firstTrack.title, firstTrack.artist);
       } else {
@@ -815,6 +812,20 @@ window.StudioAudioMixin = {
     const dock = document.getElementById("bottom-player-dock");
     if (dock) {
       dock.style.setProperty("--dock-ambient-rgb", rgbTuple);
+    }
+  },
+
+  closeMiniPlayer() {
+    const audio = document.getElementById("html5-audio");
+    if (audio) audio.pause();
+    this.setPlayIcon(false);
+    this.toggleDockLyrics(false);
+    this.toggleDockEq(false);
+    const dock = document.getElementById("bottom-player-dock");
+    if (dock) {
+      dock.classList.add("hidden");
+      dock.classList.remove("is-playing");
+      dock.dataset.spectrumState = "idle";
     }
   },
 };

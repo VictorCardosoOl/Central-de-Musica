@@ -1,0 +1,147 @@
+{
+  "projeto": "Central Studio Pro (Central de Música)",
+  "versao": "7.0.0",
+  "data_auditoria": "2026-12-19",
+  "dominio_oficial": "https://central-studio-pro.vercel.app",
+  "desenho_visual_arvore_atual": [
+    "Central-de-Musica/",
+    "├── api/",
+    "│   └── rpc.ts                                  # Handler Serverless Vercel (duplica lógica de server.ts)",
+    "├── assets/",
+    "│   └── central_studio.ico                      # Ícone Windows multi-resolução do executável",
+    "├── build/                                      # Artefatos temporários do PyInstaller (gitignored)",
+    "├── central-de-musica-1-de-dez-de-2026-13-37-32/ # Cópia legada de protótipo AI Studio (gitignored)",
+    "├── dist/                                       # Executável compilado dist/CentralDeMusica/ (gitignored)",
+    "├── installer/",
+    "│   └── CentralDeMusica.iss                     # Script do instalador Windows Inno Setup 6+",
+    "├── landing/",
+    "│   ├── index.html                              # Landing Page pública servida em /",
+    "│   ├── landing.css                             # Estilos da Landing Page",
+    "│   └── landing.js                              # Animações Lenis/GSAP e interações da Landing",
+    "├── node_modules/                               # Dependências Node.js (gitignored)",
+    "├── public/                                     # Saída estática gerada para Vercel (duplica landing/ e ui/)",
+    "├── scripts/",
+    "│   ├── generate-pwa-icons.mjs                  # Gerador de ícones PWA em public/",
+    "│   ├── generate_app_icon.py                    # Gerador de ícone desktop (.ico/.png/.svg)",
+    "│   └── prepare-vercel.mjs                      # Copia landing/, ui/ e vendor/ para public/",
+    "├── src/",
+    "│   ├── assets/images/                          # Imagens editoriais JPG (duplicadas em ui/ e public/)",
+    "│   ├── central_musica/                         # Subpacote Python parcial (7 módulos)",
+    "│   │   ├── __init__.py",
+    "│   │   ├── desktop_api.py",
+    "│   │   ├── playlist_exporter.py",
+    "│   │   ├── runtime_utils.py",
+    "│   │   ├── studio_curation.py",
+    "│   │   ├── update_checker.py",
+    "│   │   ├── version.py",
+    "│   │   └── window_chrome.py",
+    "│   ├── studio_core.ts                          # Núcleo TypeScript compartilhado entre server.ts e api/rpc.ts",
+    "│   └── studio_core.test.ts                     # Testes unitários TypeScript (node:test)",
+    "├── tests/                                      # 11 suítes unittest (56 testes)",
+    "├── ui/                                         # Web App / Interface WebView2 (SPA + mixins globais)",
+    "│   ├── index.html",
+    "│   ├── styles.css                              # Monólito CSS (~9.1k linhas)",
+    "│   ├── app.js                                  # Controlador SPA (~2.8k linhas)",
+    "│   ├── a11y.js",
+    "│   ├── assets/                                 # Ícones e texturas (duplica imagens JPG)",
+    "│   ├── modules/                                # 9 mixins window.Studio*",
+    "│   └── vendor/                                 # Cópias estáticas de GSAP e Lenis",
+    "├── app.py                                      # Entrypoint Desktop WebView2 (solto na raiz)",
+    "├── audio_processor.py                          # DSP/FFmpeg/BPM/tom (~51 KB, solto na raiz)",
+    "├── build_exe.py                                # Empacotamento PyInstaller --onedir (solto na raiz)",
+    "├── diagnostics.py                              # Logging estruturado e pacote .zip de diagnóstico",
+    "├── enrichment.py                               # Deezer/iTunes/MusicBrainz/LRCLIB (~59 KB, solto na raiz)",
+    "├── extractor.py                                # yt-dlp, Mixes e discografia YT Music (~39 KB)",
+    "├── library_db.py                               # SQLite schema v2 + histórico (~42 KB, solto na raiz)",
+    "├── library_organizer.py                        # Hierarquia de pastas e revisão (~60 KB, solto na raiz)",
+    "├── media_server.py                             # Servidor HTTP local 127.0.0.1 + token + Range 206",
+    "├── metadata_engine.py                          # Leitura/escrita ID3v2.4/MP4/FLAC (~30 KB)",
+    "├── mini_player.py                              # Utilitários de letra .LRC para o mini-player",
+    "├── security.py                                 # Sanitização de URLs/paths/proxies (~26 KB)",
+    "├── studio_backend.py                           # God file orquestrador (~99 KB, solto na raiz)",
+    "├── server.ts                                   # Servidor Express local em memória (~40 KB)",
+    "├── ARQUITETURA_METADADOS_E_SEGURANCA.md        # Documentação técnica solta na raiz",
+    "├── CHANGELOG.md",
+    "├── Gerar_Novo_Executavel.bat                   # Script Windows manual na raiz",
+    "├── Iniciar_CentralDeMusica.bat                 # Script Windows manual na raiz",
+    "├── README.md",
+    "├── bun.lock                                    # Lockfile conflitante com package-lock.json",
+    "├── package.json",
+    "├── package-lock.json",
+    "├── pyproject.toml",
+    "├── requirements.txt",
+    "├── requirements-dev.txt",
+    "├── tsconfig.json",
+    "├── vercel.json",
+    "├── .editorconfig",
+    "└── .gitignore"
+  ],
+  "arvore_atual": {
+    "raiz_python_plana": {
+      "descricao": "Doze módulos Python de domínio, infraestrutura e empacotamento convivem diretamente na raiz do repositório, incluindo o entrypoint desktop app.py e o script build_exe.py.",
+      "diagnosticos": [
+        "Layout plano (Flat Layout) dificulta distinguir aplicativo desktop, site web e documentação.",
+        "God files: studio_backend.py (~99 KB), library_organizer.py (~60 KB), enrichment.py (~59 KB) e audio_processor.py (~51 KB) concentram múltiplas responsabilidades.",
+        "Divisão inconsistente: parte do Python já está em src/central_musica/, mas a maioria dos módulos permanece solta na raiz."
+      ]
+    },
+    "src/": {
+      "descricao": "Diretório híbrido que mistura código TypeScript (studio_core.ts e testes), imagens editoriais da landing/app e um subpacote Python parcial (src/central_musica/).",
+      "diagnosticos": [
+        "Mistura linguagens e runtimes diferentes (Node/TypeScript e Python/WebView2) dentro do mesmo diretório src/.",
+        "Imagens em src/assets/images/ são copiadas para public/ e parcialmente duplicadas em ui/assets/."
+      ]
+    },
+    "ui/": {
+      "descricao": "Interface SPA compartilhada entre o executável WebView2 (Desktop) e o Web App/PWA servido em /app/.",
+      "diagnosticos": [
+        "styles.css (~9.1k linhas) e app.js (~2.8k linhas) permanecem grandes e acoplados.",
+        "Módulos em ui/modules/ comunicam-se via mixins globais window.* sem bundler ES/TypeScript.",
+        "ui/vendor/ armazena cópias estáticas de GSAP e Lenis já presentes em node_modules/."
+      ]
+    },
+    "landing/": {
+      "descricao": "Site institucional/Landing Page pública servida em / com CTA de download Windows e instalação PWA.",
+      "diagnosticos": [
+        "Separada da raiz, porém fora de um namespace web claro (apps/web/) que ajude a diferenciar site de aplicativo.",
+        "Ainda não possuía sitemap.xml nem schema JSON-LD (WebSite / SoftwareApplication / BreadcrumbList)."
+      ]
+    },
+    "api/ e server.ts": {
+      "descricao": "Backend web em TypeScript para demonstração online: server.ts (Express local) e api/rpc.ts (Serverless Function Vercel).",
+      "diagnosticos": [
+        "Duplicação de handlers RPC e fixtures de demonstração entre server.ts e api/rpc.ts.",
+        "Estado em memória no servidor Express (não persistente entre reinícios).",
+        "Ausência de Docker (Dockerfile/docker-compose.yml) e ausência de pipeline CI/CD ativo na raiz."
+      ]
+    },
+    "public/": {
+      "descricao": "Diretório de saída estática consumido pela Vercel contendo manifest.webmanifest, sw.js, ícones PWA e cópias de landing/, ui/ e vendor/.",
+      "diagnosticos": [
+        "Artefato de build versionado junto com código-fonte, gerando risco de dessincronia se editado manualmente."
+      ]
+    },
+    "scripts/ e arquivos_windows_raiz": {
+      "descricao": "Scripts de automação de ícones/build e atalhos .bat para Windows na raiz do projeto.",
+      "diagnosticos": [
+        "Gerar_Novo_Executavel.bat e Iniciar_CentralDeMusica.bat poluem a raiz e poderiam residir em scripts/.",
+        "Documentação técnica ARQUITETURA_METADADOS_E_SEGURANCA.md está solta na raiz em vez de docs/."
+      ]
+    },
+    "lockfiles_e_residuos": {
+      "descricao": "Arquivos de controle de dependências e cópia local de prototipagem.",
+      "diagnosticos": [
+        "Coexistência de package-lock.json (npm) e bun.lock (bun) pode causar instalações inconsistentes.",
+        "Pasta central-de-musica-1-de-dez-de-2026-13-37-32/ (gitignored) contém cópia legada completa do protótipo na raiz.",
+        "No ecossistema Python, requirements.txt não possui lockfile com hashes (ex.: uv.lock)."
+      ]
+    },
+    "tests/": {
+      "descricao": "Suíte com 11 arquivos unittest cobrindo 56 casos de backend, segurança, extração, playlists, media_server e empacotamento.",
+      "diagnosticos": [
+        "Testes ainda misturam múltiplos módulos em arquivos agrupados (ex.: test_library_db_and_organizer.py e test_security_and_metadata.py).",
+        "Não há testes E2E automatizados (Playwright) para o fluxo completo da UI."
+      ]
+    }
+  }
+}

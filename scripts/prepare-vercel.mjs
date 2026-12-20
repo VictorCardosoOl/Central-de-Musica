@@ -28,11 +28,11 @@ function copyFileIfExists(src, dest) {
 }
 
 // 1. Copy Landing Page entry and assets into public/ (so Vercel serves / directly)
-copyFileIfExists(path.join(ROOT, "landing", "index.html"), path.join(PUBLIC_DIR, "index.html"));
-copyDir(path.join(ROOT, "landing"), path.join(PUBLIC_DIR, "landing"));
+copyFileIfExists(path.join(ROOT, "apps", "web", "landing", "index.html"), path.join(PUBLIC_DIR, "index.html"));
+copyDir(path.join(ROOT, "apps", "web", "landing"), path.join(PUBLIC_DIR, "landing"));
 
-// 2. Copy Central Studio Web App into public/app/ (so Vercel serves /app/)
-copyDir(path.join(ROOT, "ui"), path.join(PUBLIC_DIR, "app"));
+// 2. Copy Shared Studio Web App UI into public/app/ (so Vercel serves /app/)
+copyDir(path.join(ROOT, "packages", "studio-ui"), path.join(PUBLIC_DIR, "app"));
 
 // 3. Copy ONLY the required Lenis & GSAP vendor scripts into public/vendor/
 const vendorDir = path.join(PUBLIC_DIR, "vendor");
@@ -52,7 +52,8 @@ copyFileIfExists(
   path.join(vendorDir, "gsap", "ScrollTrigger.min.js")
 );
 
-// 4. Copy generated editorial imagery into public/src/assets/images/
-copyDir(path.join(ROOT, "src", "assets", "images"), path.join(PUBLIC_DIR, "src", "assets", "images"));
+// 4. Copy generated editorial imagery and sitemap.xml
+copyDir(path.join(ROOT, "apps", "web", "assets", "images"), path.join(PUBLIC_DIR, "src", "assets", "images"));
+copyFileIfExists(path.join(ROOT, "sitemap.xml"), path.join(PUBLIC_DIR, "sitemap.xml"));
 
 console.log("Prepared public/ bundle for Vercel and local serving.");

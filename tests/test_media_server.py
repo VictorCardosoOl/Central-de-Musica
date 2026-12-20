@@ -6,12 +6,13 @@ import urllib.error
 import urllib.request
 from pathlib import Path
 
+import _bootstrap  # noqa: F401
 from media_server import LocalStudioMediaServer
 
 
 class MediaServerTestSuite(unittest.TestCase):
     def test_static_assets_security_headers_and_path_traversal_block(self) -> None:
-        ui_dir = Path(__file__).resolve().parent.parent / "ui"
+        ui_dir = _bootstrap.UI_DIR
         srv = LocalStudioMediaServer(ui_dir=ui_dir)
         index_url = srv.start()
         try:
@@ -28,7 +29,7 @@ class MediaServerTestSuite(unittest.TestCase):
                 self.assertEqual(js_resp.status, 200)
                 self.assertIn("application/javascript", js_resp.headers.get("Content-Type") or "")
 
-            traversal_url = index_url.replace("index.html", "../studio_backend.py")
+            traversal_url = index_url.replace("index.html", "../apps/desktop/central_musica/studio_backend.py")
             with self.assertRaises(urllib.error.HTTPError) as ctx:
                 urllib.request.urlopen(traversal_url, timeout=4)
             self.assertEqual(ctx.exception.code, 404)
@@ -42,7 +43,7 @@ class MediaServerTestSuite(unittest.TestCase):
             payload = bytes(range(256)) * 2  # 512 bytes
             audio.write_bytes(payload)
 
-            ui_dir = Path(__file__).resolve().parent.parent / "ui"
+            ui_dir = _bootstrap.UI_DIR
             srv = LocalStudioMediaServer(ui_dir=ui_dir)
             srv.start()
             try:

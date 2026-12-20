@@ -997,17 +997,17 @@
       const gsap = window.gsap;
       if (gsap && !REDUCED_MOTION) {
         gsap.killTweensOf(overlayEl);
-        gsap.fromTo(overlayEl, { opacity: 0 }, { opacity: 1, duration: 0.3, ease: "power2.out" });
+        gsap.fromTo(overlayEl, { opacity: 0 }, { opacity: 1, duration: 0.32, ease: "power2.out" });
         if (sheetEl) {
           gsap.killTweensOf(sheetEl);
           gsap.fromTo(
             sheetEl,
-            { y: 26, scale: 0.985, opacity: 0 },
+            { y: 28, scale: 0.982, opacity: 0 },
             {
               y: 0,
               scale: 1,
               opacity: 1,
-              duration: 0.48,
+              duration: 0.52,
               ease: "expo.out",
               clearProps: "transform",
             }
@@ -1071,9 +1071,9 @@
       const tl = gsap.timeline({ onComplete: finish });
       if (sheetEl) {
         tl.to(sheetEl, {
-          y: 20,
+          y: 22,
           opacity: 0,
-          duration: 0.36,
+          duration: 0.4,
           ease: "power2.inOut",
         });
       }
@@ -1081,15 +1081,38 @@
         overlayEl,
         {
           opacity: 0,
-          duration: 0.34,
+          duration: 0.38,
           ease: "power2.inOut",
         },
-        "<0.04"
+        "<0.02"
       );
     },
 
     pauseMainScroll() {
       if (this.lenis) this.lenis.stop();
+    },
+
+    /* ----------------------------------------------------------------------
+       11. STAGGERED GPU CARD ENTRANCE (HEAVY LUXURY — MAX 24 CARDS FOR 60FPS)
+       ---------------------------------------------------------------------- */
+    animateCardsStagger(container, selector) {
+      if (!container || !selector || REDUCED_MOTION || !window.gsap) return;
+      const cards = Array.from(container.querySelectorAll(selector)).slice(0, 24);
+      if (!cards.length) return;
+      window.gsap.fromTo(
+        cards,
+        { opacity: 0, y: 20, scale: 0.985 },
+        {
+          opacity: 1,
+          y: 0,
+          scale: 1,
+          duration: 0.52,
+          stagger: 0.032,
+          ease: "power3.out",
+          clearProps: "transform,opacity",
+          overwrite: "auto",
+        }
+      );
     },
 
     resumeMainScroll() {

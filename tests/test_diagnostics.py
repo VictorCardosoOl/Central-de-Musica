@@ -6,6 +6,7 @@ import unittest
 import zipfile
 from pathlib import Path
 
+import _bootstrap  # noqa: F401
 from diagnostics import (
     APP_VERSION,
     export_diagnostic_bundle,

@@ -22,6 +22,71 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,WONK,wght@0,9..144,0..100,0..1,300..600;1,9..144,0..100,0..1,300..500&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/landing/landing.css" />
+  <script type="application/ld+json">
+  {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "WebSite",
+        "@id": "https://central-studio-pro.vercel.app/#website",
+        "url": "https://central-studio-pro.vercel.app/",
+        "name": "Central Studio Pro",
+        "description": "Plataforma desktop e web (PWA) para download de áudio/vídeo, curadoria de metadados ID3v2.4, capas 1:1, letras sincronizadas .LRC e exportação de playlists para Apple Music / iTunes.",
+        "inLanguage": "pt-BR",
+        "publisher": { "@id": "https://central-studio-pro.vercel.app/#organization" },
+        "potentialAction": {
+          "@type": "SearchAction",
+          "target": {
+            "@type": "EntryPoint",
+            "urlTemplate": "https://central-studio-pro.vercel.app/app/?q={search_term_string}"
+          },
+          "query-input": "required name=search_term_string"
+        }
+      },
+      {
+        "@type": "Organization",
+        "@id": "https://central-studio-pro.vercel.app/#organization",
+        "name": "Central Studio",
+        "url": "https://central-studio-pro.vercel.app/",
+        "logo": {
+          "@type": "ImageObject",
+          "url": "https://central-studio-pro.vercel.app/pwa-512x512.png",
+          "width": 512,
+          "height": 512
+        },
+        "sameAs": ["https://github.com/VictorCardosoOl/Central-de-Musica"]
+      },
+      {
+        "@type": "SoftwareApplication",
+        "@id": "https://central-studio-pro.vercel.app/#software",
+        "name": "Central Studio Pro",
+        "alternateName": "Central de Música",
+        "softwareVersion": "7.0.0",
+        "operatingSystem": "Windows 10, Windows 11, Web (PWA)",
+        "applicationCategory": "MultimediaApplication",
+        "url": "https://central-studio-pro.vercel.app/",
+        "installUrl": "https://central-studio-pro.vercel.app/app/",
+        "downloadUrl": "https://central-studio-pro.vercel.app/download/windows",
+        "inLanguage": "pt-BR",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "BRL",
+          "availability": "https://schema.org/InStock"
+        },
+        "author": { "@id": "https://central-studio-pro.vercel.app/#organization" }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "@id": "https://central-studio-pro.vercel.app/#breadcrumb",
+        "itemListElement": [
+          { "@type": "ListItem", "position": 1, "name": "Início", "item": "https://central-studio-pro.vercel.app/" },
+          { "@type": "ListItem", "position": 2, "name": "Web App", "item": "https://central-studio-pro.vercel.app/app/" }
+        ]
+      }
+    ]
+  }
+  </script>
   <script>
     (function () {
       try {

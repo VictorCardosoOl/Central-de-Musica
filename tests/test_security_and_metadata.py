@@ -14,7 +14,7 @@ from pathlib import Path
 import numpy as np
 from PIL import Image
 
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+import _bootstrap  # noqa: F401
 
 from audio_processor import (
     camelot_from_musical_key,
@@ -358,7 +358,7 @@ class SecurityAndMetadataTestSuite(unittest.TestCase):
             self.assertGreaterEqual(len(diag["checks"]), 4)
 
             # 5. Servidor Local Seguro de Streaming HTTP 206 Byte-Range + Bloqueio sem Token
-            ui_dir = Path(__file__).resolve().parent.parent / "ui"
+            ui_dir = _bootstrap.UI_DIR
             srv = LocalStudioMediaServer(ui_dir=ui_dir)
             index_url = srv.start()
             try:
@@ -524,14 +524,14 @@ class SecurityAndMetadataTestSuite(unittest.TestCase):
             with self.assertRaises(SecurityError):
                 validate_proxy_url(bad_proxy)
 
-        ui_root = Path(__file__).resolve().parent.parent / "ui"
+        ui_root = _bootstrap.UI_DIR
         html_txt = (ui_root / "index.html").read_text(encoding="utf-8")
         js_txt = (ui_root / "app.js").read_text(encoding="utf-8")
         self.assertIsNone(re.search(r"\bon(?:click|change|input|focus|keydown|contextmenu|load)\s*=", html_txt, re.I))
         self.assertNotIn('onclick="App.', js_txt)
 
     def test_mobile_first_responsive_invariants(self) -> None:
-        ui_root = Path(__file__).resolve().parent.parent / "ui"
+        ui_root = _bootstrap.UI_DIR
         html_txt = (ui_root / "index.html").read_text(encoding="utf-8")
         css_txt = (ui_root / "styles.css").read_text(encoding="utf-8")
 
@@ -584,7 +584,7 @@ class SecurityAndMetadataTestSuite(unittest.TestCase):
             fresh = ctrl.get_legacy_downloads_info(force=True)
             self.assertIn("has_legacy", fresh)
 
-        ui_root = Path(__file__).resolve().parent.parent / "ui"
+        ui_root = _bootstrap.UI_DIR
         html_txt = (ui_root / "index.html").read_text(encoding="utf-8")
         css_txt = (ui_root / "styles.css").read_text(encoding="utf-8")
         js_txt = (ui_root / "app.js").read_text(encoding="utf-8")

@@ -10,7 +10,7 @@ import {
   parseOmniboxQuery,
   parseLrcLines,
   generateSvgCoverDataUri,
-} from "../src/studio_core.js";
+} from "../apps/web/core/studio_core.js";
 
 function buildAmbientChordWavDataUri(durationSec = 10, sampleRate = 11025): string {
   const numSamples = durationSec * sampleRate;
@@ -582,6 +582,47 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
           ],
         },
       });
+
+    case "get_artist_photos": {
+      const names: string[] = Array.isArray(args[0]) ? args[0].map(String) : [];
+      const out: Record<string, string> = {};
+      names.forEach((n) => {
+        const match = DEMO_LIBRARY.find(
+          (t) => (t.album_artist || t.artist || "").toLowerCase() === n.toLowerCase()
+        );
+        if (match?.cover_url) out[n] = match.cover_url;
+      });
+      return sendJson(res, 200, out);
+    }
+
+    case "get_playlists_workspace":
+      return sendJson(res, 200, {
+        ok: true,
+        playlists: [
+          {
+            id: "pl_demo_mix",
+            name: "Seleção Hi-Fi Central Studio",
+            source_url: "",
+            file_paths: DEMO_LIBRARY.map((t) => t.file_path),
+            track_count: DEMO_LIBRARY.length,
+            saved_at: "Hoje",
+          },
+        ],
+        library_count: DEMO_LIBRARY.length,
+        itunes_detected: false,
+        itunes_dir: "",
+        playlists_dir: "Músicas\\CentralDeMusica\\Playlists",
+      });
+
+    case "export_custom_playlist":
+      return sendJson(res, 200, {
+        ok: true,
+        web_fallback: true,
+        message: "Exportação gerada diretamente no navegador.",
+      });
+
+    case "open_playlists_folder":
+      return sendJson(res, 200, { ok: true, path: "Músicas\\CentralDeMusica\\Playlists" });
 
     case "check_for_updates":
       return sendJson(res, 200, {

@@ -11,6 +11,7 @@ import zipfile
 from pathlib import Path
 from unittest.mock import patch
 
+import _bootstrap  # noqa: F401
 from app import SingleInstanceGuard, install_global_crash_hooks
 from build_exe import build_pyinstaller_cmd, render_windows_version_info
 from diagnostics import APP_VERSION, export_diagnostic_bundle, sanitize_diagnostic_text
@@ -128,7 +129,7 @@ class Phase1HardeningTestSuite(unittest.TestCase):
         root = Path(__file__).resolve().parent.parent
         cmd = build_pyinstaller_cmd(
             project_dir=root,
-            ui_dir=root / "ui",
+            ui_dir=root / "packages" / "studio-ui",
             ffmpeg_local=root / "ffmpeg.exe",
             version_file=root / "_version_info.tmp.txt",
         )
@@ -146,8 +147,8 @@ class Phase1HardeningTestSuite(unittest.TestCase):
 
         root = Path(__file__).resolve().parent.parent
         ico_path = root / "assets" / "central_studio.ico"
-        svg_path = root / "ui" / "assets" / "favicon.svg"
-        png_path = root / "ui" / "assets" / "app_icon.png"
+        svg_path = root / "packages" / "studio-ui" / "assets" / "favicon.svg"
+        png_path = root / "packages" / "studio-ui" / "assets" / "app_icon.png"
 
         self.assertTrue(ico_path.is_file())
         self.assertTrue(svg_path.is_file())
@@ -165,7 +166,7 @@ class Phase1HardeningTestSuite(unittest.TestCase):
 
         cmd = build_pyinstaller_cmd(
             project_dir=root,
-            ui_dir=root / "ui",
+            ui_dir=root / "packages" / "studio-ui",
             ffmpeg_local=root / "ffmpeg.exe",
             version_file=root / "_version_info.tmp.txt",
         )
@@ -173,8 +174,8 @@ class Phase1HardeningTestSuite(unittest.TestCase):
         self.assertIn(str(ico_path), cmd)
         self.assertIn(f"{root / 'assets'};assets/", cmd)
 
-        iss_txt = (root / "installer" / "CentralDeMusica.iss").read_text(encoding="utf-8")
-        self.assertIn(r"SetupIconFile=..\assets\central_studio.ico", iss_txt)
+        iss_txt = (root / "apps" / "desktop" / "installer" / "CentralDeMusica.iss").read_text(encoding="utf-8")
+        self.assertIn(r"SetupIconFile=..\..\..\assets\central_studio.ico", iss_txt)
 
 
 if __name__ == "__main__":

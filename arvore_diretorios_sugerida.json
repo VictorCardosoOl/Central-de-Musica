@@ -1,0 +1,147 @@
+{
+  "projeto": "Central Studio Pro (Central de Música)",
+  "arquitetura_alvo": "Enterprise Monorepo + Clean Architecture",
+  "data_referencia": "2026-12-19",
+  "desenho_visual_arvore_sugerida": [
+    "Central-de-Musica/",
+    "├── apps/                                       # Aplicações executáveis e implantáveis",
+    "│   ├── desktop/                                # APLICATIVO DESKTOP WINDOWS (Python + PyWebView)",
+    "│   │   ├── app.py                              # Entrypoint Desktop (mutex, crash hooks, tray/chrome)",
+    "│   │   ├── build_exe.py                        # Empacotamento PyInstaller --onedir --noupx",
+    "│   │   ├── installer/",
+    "│   │   │   └── CentralDeMusica.iss             # Instalador Inno Setup por usuário",
+    "│   │   └── central_musica/                     # Pacote principal do domínio e serviços Desktop",
+    "│   │       ├── __init__.py",
+    "│   │       ├── domain/                         # [Alvo Fase 3] Entidades, Value Objects e Contratos",
+    "│   │       ├── application/                    # [Alvo Fase 3] Use Cases, DTOs e Orquestradores",
+    "│   │       ├── infrastructure/                 # [Alvo Fase 3] SQLite, yt-dlp, FFmpeg, APIs externas",
+    "│   │       ├── presentation/                   # [Alvo Fase 3] Bridge WebView2 e Media Server local",
+    "│   │       ├── studio_backend.py               # Controlador principal (em fatiamento modular)",
+    "│   │       ├── desktop_api.py                  # Fachada JS ↔ Python (pywebview)",
+    "│   │       ├── studio_curation.py              # Regras de revisão, lotes e biblioteca",
+    "│   │       ├── audio_processor.py              # DSP EBU R128, FFmpeg, BPM e tom Camelot",
+    "│   │       ├── enrichment.py                   # Deezer, iTunes, MusicBrainz e LRCLIB",
+    "│   │       ├── extractor.py                    # yt-dlp, Mixes limitados e YT Music /releases",
+    "│   │       ├── library_db.py                   # SQLite v2 (WAL, migrações, backup automático)",
+    "│   │       ├── library_organizer.py            # Regras de pasta Nacional|Internacional/Artista/Álbum",
+    "│   │       ├── metadata_engine.py              # ID3v2.4 / MP4 / FLAC e capas 1:1",
+    "│   │       ├── playlist_exporter.py            # Exportação .m3u8 / Apple .xml / .pls",
+    "│   │       ├── media_server.py                 # Servidor HTTP local seguro (127.0.0.1 + token)",
+    "│   │       ├── mini_player.py                  # Suporte .LRC karaoke",
+    "│   │       ├── security.py                     # Validação de URLs, paths e proxies",
+    "│   │       ├── diagnostics.py                  # Logs rotativos e pacote .zip sanitizado",
+    "│   │       ├── runtime_utils.py                # Resolução de caminhos frozen/dev e FFmpeg",
+    "│   │       ├── update_checker.py               # Checagem de versão SemVer",
+    "│   │       ├── version.py",
+    "│   │       └── window_chrome.py                # Tema da barra de título e ícone Windows",
+    "│   └── web/                                    # SITE INSTITUCIONAL & SERVIDOR WEB (Node/TS)",
+    "│       ├── server.ts                           # Servidor Express local (dev e preview)",
+    "│       ├── landing/                            # Site público / Landing Page (index.html + CSS + JS)",
+    "│       ├── core/                               # Lógica TS compartilhada (studio_core.ts + testes)",
+    "│       └── assets/images/                      # Imagens editoriais otimizadas da landing/app",
+    "├── packages/                                   # Pacotes compartilhados entre Desktop e Web",
+    "│   └── studio-ui/                              # INTERFACE COMPARTILHADA (HTML/CSS/JS/PWA)",
+    "│       ├── index.html                          # Shell da aplicação (layout bottom-nav + drawer)",
+    "│       ├── styles.css                          # Design System Alabaster + Deep Petrol",
+    "│       ├── app.js                              # Controlador da SPA",
+    "│       ├── a11y.js                             # Acessibilidade e foco",
+    "│       ├── modules/                            # Módulos funcionais (playlists, id3, motion, etc.)",
+    "│       ├── assets/                             # Ícones SVG/PNG e ruído fotográfico",
+    "│       └── vendor/                             # Bundles locais GSAP/Lenis",
+    "├── api/                                        # Serverless Functions Vercel (/api/rpc)",
+    "│   └── rpc.ts",
+    "├── assets/                                     # Assets de empacotamento (ícone .ico Windows)",
+    "│   └── central_studio.ico",
+    "├── deploy/                                     # [Alvo Fase 1/2] Infraestrutura Docker & CI/CD",
+    "│   ├── Dockerfile.web",
+    "│   ├── Dockerfile.api",
+    "│   └── docker-compose.yml",
+    "├── docs/                                       # Documentação arquitetural e operacional",
+    "│   └── ARQUITETURA_METADADOS_E_SEGURANCA.md",
+    "├── public/                                     # Output estático gerado por prepare-vercel.mjs",
+    "├── scripts/                                    # Automação de build, ícones e atalhos Windows",
+    "│   ├── prepare-vercel.mjs",
+    "│   ├── generate-pwa-icons.mjs",
+    "│   ├── generate_app_icon.py",
+    "│   ├── Gerar_Novo_Executavel.bat",
+    "│   └── Iniciar_CentralDeMusica.bat",
+    "├── tests/                                      # Suítes Python (unittest) e bootstrap comum",
+    "│   └── _bootstrap.py",
+    "├── sitemap.xml                                 # Sitemap oficial SEO (sitemaps.org)",
+    "├── seo_schema.jsonld                           # Dados estruturados Schema.org (JSON-LD)",
+    "├── arvore_diretorios_atual.json                # Diagnóstico do estado anterior",
+    "├── arvore_diretorios_sugerida.json             # Planta Monorepo + Clean Architecture",
+    "├── roadmap_projeto.txt                         # Roadmap executivo em 4 fases",
+    "├── package.json",
+    "├── package-lock.json",
+    "├── pyproject.toml",
+    "├── tsconfig.json",
+    "├── vercel.json",
+    "├── CHANGELOG.md",
+    "└── README.md"
+  ],
+  "arvore_sugerida_clean_architecture": {
+    "Domain": {
+      "objetivo": "Conter regras puras de negócio independentes de frameworks, banco de dados, UI ou rede.",
+      "componentes": [
+        "Entidades: Track, Album, Artist, Playlist, DownloadJob, QueueItem, DuplicateGroup.",
+        "Value Objects: ISRC, CamelotKey, AudioFormat, SafeMediaPath, CanonicalYouTubeUrl.",
+        "Contratos (Protocols/Interfaces): TrackRepository, PlaylistRepository, MetadataProvider, MediaExtractor, AudioProcessor, LyricsProvider.",
+        "Exceções de Domínio: InvalidMediaUrlError, PathTraversalError, QueueCancelledError."
+      ],
+      "modulos_atuais_relacionados": [
+        "apps/desktop/central_musica/security.py",
+        "apps/desktop/central_musica/playlist_exporter.py",
+        "apps/desktop/central_musica/version.py",
+        "apps/web/core/studio_core.ts"
+      ]
+    },
+    "Application": {
+      "objetivo": "Orquestrar casos de uso da aplicação, validação de entrada/saída (DTOs) e coordenação de jobs.",
+      "componentes": [
+        "Use Cases: AnalyzeMediaUrlUseCase, DownloadAndEnrichTrackUseCase, SyncDiskDeletionsUseCase, ExportApplePlaylistUseCase, BuildArtistDiscographyUseCase, OrganizeLibraryBatchUseCase.",
+        "DTOs / Schemas (Pydantic no Python, Zod no TypeScript): QueueSnapshotDTO, TrackMetadataDTO, ExportPlaylistRequestDTO, ApiErrorDTO.",
+        "Serviços de Aplicação: Fila persistente com estados (queued, running, retrying, failed, done), curadoria em lote e controle de concorrência."
+      ],
+      "modulos_atuais_relacionados": [
+        "apps/desktop/central_musica/studio_backend.py",
+        "apps/desktop/central_musica/studio_curation.py",
+        "apps/desktop/central_musica/library_organizer.py"
+      ]
+    },
+    "Presentation": {
+      "objetivo": "Expor interfaces para usuário final (Desktop WebView2, Site Institucional, Web App/PWA) e bordas HTTP/RPC.",
+      "componentes": [
+        "Site Público (Landing Page): apps/web/landing/ (HTML semântico, SEO JSON-LD, Lenis/GSAP).",
+        "Interface Compartilhada SPA/PWA: packages/studio-ui/ (barra inferior 5 abas, gaveta ID3/Player, galeria de artistas, exportador Playlists & iPhone).",
+        "Controllers / Handlers: apps/desktop/central_musica/desktop_api.py (pywebview), apps/web/server.ts (Express), api/rpc.ts (Vercel Serverless)."
+      ],
+      "modulos_atuais_relacionados": [
+        "packages/studio-ui/",
+        "apps/web/landing/",
+        "apps/web/server.ts",
+        "api/rpc.ts",
+        "apps/desktop/central_musica/desktop_api.py"
+      ]
+    },
+    "Infrastructure": {
+      "objetivo": "Implementar adaptadores concretos de persistência, sistema operacional, áudio, rede externa e deploy.",
+      "componentes": [
+        "Persistência & Migrações: library_db.py (SQLite WAL + PRAGMA user_version + backup automático) e futuro PostgreSQL/Alembic na nuvem.",
+        "Integrações de Mídia & APIs: extractor.py (yt-dlp/YT Music), audio_processor.py (FFmpeg/EBU R128), enrichment.py (Deezer/iTunes/MusicBrainz/LRCLIB), metadata_engine.py (mutagen).",
+        "Runtime & Segurança Local: media_server.py (127.0.0.1 + token + Range 206), runtime_utils.py, window_chrome.py, diagnostics.py.",
+        "Empacotamento & Deploy: apps/desktop/build_exe.py, apps/desktop/installer/CentralDeMusica.iss, vercel.json, scripts/prepare-vercel.mjs e futuro deploy/ (Docker Compose + GitHub Actions)."
+      ],
+      "modulos_atuais_relacionados": [
+        "apps/desktop/central_musica/library_db.py",
+        "apps/desktop/central_musica/extractor.py",
+        "apps/desktop/central_musica/audio_processor.py",
+        "apps/desktop/central_musica/enrichment.py",
+        "apps/desktop/central_musica/metadata_engine.py",
+        "apps/desktop/central_musica/media_server.py",
+        "apps/desktop/central_musica/diagnostics.py",
+        "apps/desktop/build_exe.py"
+      ]
+    }
+  }
+}

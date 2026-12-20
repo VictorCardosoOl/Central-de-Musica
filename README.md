@@ -44,21 +44,58 @@ Aplicação desktop nativa para Windows (**WebView2 High-DPI + Python Backend + 
 
 ---
 
+## 🗂️ Estrutura do Repositório (Monorepo)
+
+```text
+Central-de-Musica/
+├── apps/
+│   ├── desktop/              # Aplicativo Desktop Windows (Python + PyWebView + FFmpeg)
+│   │   ├── app.py
+│   │   ├── build_exe.py
+│   │   ├── installer/        # Script Inno Setup (CentralDeMusica.iss)
+│   │   └── central_musica/   # Domínio, SQLite, extração, DSP e enriquecimento
+│   └── web/                  # Site Institucional & Servidor Web (Node/TypeScript)
+│       ├── landing/          # Landing Page pública (/)
+│       ├── core/             # Lógica TS compartilhada e testes
+│       ├── assets/images/    # Imagens editoriais da landing/app
+│       └── server.ts         # Servidor Express local (dev e preview)
+├── packages/
+│   └── studio-ui/            # Interface compartilhada SPA/PWA (Desktop WebView2 + /app/)
+├── api/                      # Serverless Functions Vercel (/api/rpc)
+├── docs/                     # Documentação técnica
+├── scripts/                  # Automação de build, ícones e atalhos .bat
+├── tests/                    # Suítes automatizadas Python (unittest)
+├── public/                   # Output estático gerado por scripts/prepare-vercel.mjs
+├── sitemap.xml               # Sitemap SEO oficial
+├── seo_schema.jsonld         # Dados estruturados Schema.org (JSON-LD)
+├── arvore_diretorios_atual.json
+├── arvore_diretorios_sugerida.json
+└── roadmap_projeto.txt
+```
+
+---
+
 ## 🚀 Como Executar
 
 ### Opção 1: Atalho Rápido (Sem janela de terminal)
-Dê dois cliques em [`Iniciar_CentralDeMusica.bat`](Iniciar_CentralDeMusica.bat). Ele abre o executável compilado (se existir em `dist/CentralDeMusica/CentralDeMusica.exe`) ou inicia via `pythonw app.py` em modo 100% oculto.
+Dê dois cliques em [`scripts/Iniciar_CentralDeMusica.bat`](scripts/Iniciar_CentralDeMusica.bat). Ele abre o executável compilado (se existir em `dist/CentralDeMusica/CentralDeMusica.exe`) ou inicia via `pythonw apps/desktop/app.py` em modo 100% oculto.
 
 ### Opção 2: A partir do Código-Fonte (Python 3.11+)
 ```powershell
-pip install yt-dlp mutagen Pillow numpy pywebview imageio-ffmpeg
-python app.py
+pip install -r requirements.txt
+python apps/desktop/app.py
 ```
 
-### Opção 3: Gerar um Novo Executável Standalone (`.exe`)
-Execute [`Gerar_Novo_Executavel.bat`](Gerar_Novo_Executavel.bat) ou rode:
+### Opção 3: Site & Web App Local (Node.js)
 ```powershell
-python build_exe.py
+npm install
+npm start
+```
+
+### Opção 4: Gerar um Novo Executável Standalone (`.exe`)
+Execute [`scripts/Gerar_Novo_Executavel.bat`](scripts/Gerar_Novo_Executavel.bat) ou rode:
+```powershell
+python apps/desktop/build_exe.py
 ```
 
 ---

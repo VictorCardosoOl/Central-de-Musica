@@ -52,3 +52,18 @@ desktop.ini
 central-de-musica-1-de-dez-*/
 node_modules/
 Portfolio_Central_Studio/
+
+# Variáveis de ambiente e segredos locais
+.env
+.env.*
+!.env.example
+
+# Deploy, cobertura, caches e arquivos temporários de editor
+.vercel/
+coverage/
+out/
+.cache/
+*.swp
+*.swo
+*.bak
+*.orig

@@ -1,0 +1,105 @@
+================================================================================
+ROADMAP EXECUTIVO DE ESCALONAMENTO — CENTRAL STUDIO PRO (v7.0.0)
+Domínio Oficial: https://central-studio-pro.vercel.app
+Data de Referência: 2026-12-19
+================================================================================
+
+Este roadmap organiza a evolução técnica do Central Studio Pro em 4 fases
+progressivas, partindo da fundação local padronizada até recursos avançados de
+escala, performance e SEO contínuo.
+
+--------------------------------------------------------------------------------
+FASE 1: FUNDAÇÃO LOCAL, DOCKER COMPOSE UNIFICADO E BANCO DE DADOS / MIGRATIONS
+Foco: Padronização do ambiente para onboarding rápido (Foco Júnior)
+--------------------------------------------------------------------------------
+Metas Claras:
+[ ] Consolidar o repositório no padrão Monorepo (apps/desktop, apps/web, packages/studio-ui).
+[ ] Criar Dockerfile.web e Dockerfile.api + docker-compose.yml unificando preview web e API local.
+[ ] Padronizar arquivo .env.example documentando portas, URLs externas e diretório de dados (platformdirs).
+[ ] Remover o lockfile duplicado (bun.lock), mantendo apenas package-lock.json no Node e lockfile com hashes no Python (uv.lock).
+[ ] Formalizar migrações incrementais do banco SQLite (além do PRAGMA user_version atual) com script de backup automático e rollback simples.
+[ ] Adicionar README de onboarding "Rodar em 3 comandos" para novos desenvolvedores.
+
+Tecnologias Envolvidas:
+- Docker & Docker Compose
+- Python 3.12+ / uv (lockfile reproduzível)
+- Node.js 22+ / npm (package-lock.json)
+- SQLite 3 (WAL mode, busy_timeout, PRAGMA user_version)
+- platformdirs / pydantic-settings
+
+Entregáveis Esperados:
+- Ambiente local reproduzível via `docker compose up` para o site e API web.
+- Guia de configuração documentado em README.md e .env.example.
+- Estrutura de pastas limpa separando claramente Aplicativo Desktop, Site e UI compartilhada.
+- Política de backup e migração de banco testada contra bases antigas.
+
+--------------------------------------------------------------------------------
+FASE 2: ESTRATÉGIA DE DEPLOY EM NUVEM E PIPELINES DE CI/CD
+Foco: Separação de ambientes frontend/backend e entrega contínua confiável
+--------------------------------------------------------------------------------
+Metas Claras:
+[ ] Separar definitivamente artefatos de frontend (Landing + PWA estático na Vercel) de serviços backend/API stateful (Container/VPS/Cloud Run).
+[ ] Criar pipeline CI/CD no GitHub Actions executando em todo Pull Request: ruff, mypy, tsc --noEmit, npm test, unittest e auditorias (bandit + pip-audit).
+[ ] Configurar workflow de release por tag SemVer (vX.Y.Z) gerando o build --onedir + instalador Inno Setup (.exe) em ambiente .venv limpo.
+[ ] Automatizar upload do pacote Windows com checksum SHA-256 para GitHub Releases / Vercel Blob.
+[ ] Adicionar publicação automática de sitemap.xml, robots.txt e headers de segurança HTTP (CSP, HSTS, X-Content-Type-Options).
+[ ] Centralizar observabilidade com logs estruturados e endpoint /api/health.
+
+Tecnologias Envolvidas:
+- GitHub Actions (CI/CD e Release Matrix Windows/Linux)
+- Vercel (Hosting estático, CDN, Blob Storage)
+- Inno Setup 6+ (Instalador Windows por usuário)
+- Ruff, MyPy, Bandit, pip-audit, TypeScript strict
+
+Entregáveis Esperados:
+- PRs bloqueados automaticamente em caso de falha de lint, tipagem, segurança ou testes.
+- Releases versionadas (SemVer) com instalador Windows e hash SHA-256 publicados automaticamente.
+- Ambientes dev / preview / production isolados com variáveis protegidas.
+
+--------------------------------------------------------------------------------
+FASE 3: REFATORAÇÃO PARA CLEAN ARCHITECTURE, DESIGN PATTERNS E TESTES
+Foco: Redução de acoplamento, manutenibilidade de longo prazo e confiabilidade
+--------------------------------------------------------------------------------
+Metas Claras:
+[ ] Fatiar os módulos grandes (studio_backend.py, library_organizer.py, enrichment.py, audio_processor.py) em pacotes coesos dentro de Domain, Application, Presentation e Infrastructure.
+[ ] Aplicar Repository Pattern desacoplando regras de negócio do SQLite (permitindo troca futura por PostgreSQL ou testes em memória).
+[ ] Adotar DTOs e validação rígida nas fronteiras (Pydantic v2 no Python e Zod no TypeScript), padronizando respostas de erro (codigo, mensagem, detalhe_tecnico).
+[ ] Eliminar a duplicação de handlers RPC entre apps/web/server.ts e api/rpc.ts usando um único router/controlador compartilhado.
+[ ] Evoluir packages/studio-ui/ de mixins globais (window.*) para módulos ES/TypeScript com Vite e tipagem gerada a partir dos contratos da API.
+[ ] Expandir cobertura de testes: separar testes agrupados 1:1 por módulo e adicionar testes E2E com Playwright (desktop 1440px e mobile 375px).
+[ ] Migrar a fila de downloads para fila persistente em SQLite com estados explícitos (queued, running, retrying, failed, done) e retomada após crash.
+
+Tecnologias Envolvidas:
+- Clean Architecture (Domain / Application / Presentation / Infrastructure)
+- Pydantic v2 / Zod / OpenAPI Codegen
+- Vite + TypeScript (frontend modular)
+- pytest / unittest + Playwright (E2E) + node:test
+
+Entregáveis Esperados:
+- Módulos Python abaixo de ~400–600 linhas por arquivo com responsabilidades únicas.
+- Contratos de API tipados ponta a ponta (zero quebras silenciosas entre backend e UI).
+- Suíte E2E cobrindo: análise de link/Mix, fila/erros, galeria de artistas, exportação Playlists & iPhone e navegação inferior.
+
+--------------------------------------------------------------------------------
+FASE 4: RECURSOS AVANÇADOS, PERFORMANCE, SEO CONTÍNUO E DIFERENCIAIS
+Foco: Experiência premium, escala, visibilidade orgânica e inteligência musical
+--------------------------------------------------------------------------------
+Metas Claras:
+[ ] Implementar cache multinível (HTTP ETag/Cache-Control, cache de fotos de artistas e metadados com TTL e invalidação).
+[ ] Adicionar busca semântica/vetorial na biblioteca local (por humor, década, estilo e trechos de letra .LRC) usando embeddings leves ou SQLite-vec.
+[ ] Introduzir curadoria assistida por IA para detectar duplicatas difíceis (versão ao vivo vs estúdio vs remaster), sugerir gêneros regionais e montar playlists automáticas.
+[ ] Adicionar monitoramento contínuo de Core Web Vitals (LCP, CLS, INP) na Landing Page e PWA, com lazy loading e imagens WebP/AVIF.
+[ ] Evoluir o SEO contínuo: validar seo_schema.jsonld no Rich Results Test, enviar sitemap.xml ao Google Search Console e criar páginas de guias indexáveis (ex.: /guias/iphone-playlists, /guias/qualidade-audio).
+[ ] Implementar mecanismo seguro de atualização incremental do extrator (yt-dlp) sem exigir reinstalação completa do executável Windows.
+
+Tecnologias Envolvidas:
+- Cache HTTP / IndexedDB / SQLite-vec (busca vetorial local)
+- WebP/AVIF + Service Worker (estratégias Stale-While-Revalidate)
+- Schema.org JSON-LD + Google Search Console + Lighthouse CI
+- Code Signing (EV/OV) e Auto-Updater assinado (SHA-256)
+
+Entregáveis Esperados:
+- Pontuação Lighthouse >= 95 em Performance, Acessibilidade e SEO na Landing Page.
+- Busca inteligente na biblioteca e geração automática de playlists temáticas.
+- Atualizações seguras e rápidas para o aplicativo desktop sem falsos positivos no SmartScreen.
+================================================================================
