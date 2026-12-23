@@ -10,6 +10,7 @@ import {
   parseOmniboxQuery,
   parseLrcLines,
   generateSvgCoverDataUri,
+  summarizeQueueMetrics,
 } from "../apps/web/core/studio_core.js";
 
 function buildAmbientChordWavDataUri(durationSec = 10, sampleRate = 11025): string {
@@ -301,7 +302,8 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
   const args = Array.isArray(body.args) ? body.args : [];
 
   switch (method) {
-    case "get_snapshot":
+    case "get_snapshot": {
+      const qm = summarizeQueueMetrics([]);
       return sendJson(res, 200, {
         settings: DEFAULT_SETTINGS,
         status: {
@@ -341,8 +343,27 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         dsp_presets: DSP_PRESETS,
         folder_templates: FOLDER_TEMPLATES,
         legacy_downloads: { has_legacy: false, file_count: 0 },
+        queue_metrics: {
+          ...qm,
+          overall_progress: qm.progress,
+          speed_bps: qm.speedBps,
+          speed_label: qm.speedLabel,
+          eta_seconds: qm.etaSeconds,
+          eta_label: qm.etaLabel,
+          downloaded_bytes: qm.downloadedBytes,
+          total_bytes: qm.totalBytes,
+          active_count: qm.activeCount,
+          paused_count: qm.pausedCount,
+          pending_count: qm.pendingCount,
+          done_count: qm.doneCount,
+          error_count: qm.errorCount,
+          audio_count: qm.audioCount,
+          video_count: qm.videoCount,
+          is_paused: qm.isPaused,
+        },
         toasts: [],
       });
+    }
 
     case "get_library": {
       const q = String(args[0] || "").trim().toLowerCase();
@@ -366,7 +387,10 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     }
 
     case "analyze_query": {
-      const parsed = parseOmniboxQuery(String(args[0] || ""), DEMO_LIBRARY);
+      const parsed = parseOmniboxQuery(String(args[0] || ""), DEMO_LIBRARY, {
+        downloadMode: String(DEFAULT_SETTINGS.download_mode || "musica") as "musica" | "video",
+        quality: String(DEFAULT_SETTINGS.quality || "MP3 320 kbps"),
+      });
       const first: QueueItem | undefined = parsed.items[0];
       const origin = inferOriginFromArtist(first?.uploader || "", first?.title || "");
       const samplePath = buildTargetRelativePath(
@@ -380,6 +404,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
         header_title: parsed.header_title,
         header_subtitle: parsed.header_subtitle,
         sample_path: samplePath,
+        cover_url: first?.cover_url || "",
         items: parsed.items,
       });
     }
@@ -493,7 +518,7 @@ export default async function handler(req: IncomingMessage, res: ServerResponse)
     case "generate_spectrogram": {
       const filePath = String(args[0] || "");
       const track = DEMO_LIBRARY.find((t) => t.file_path === filePath) || DEMO_LIBRARY[0];
-      const specSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="280" viewBox="0 0 760 280"><rect width="760" height="280" fill="#07120E"/><text x="20" y="28" fill="#6EE7B7" font-family="monospace" font-size="13">FFMPEG ACOUSTIC SPECTROGRAM (0 Hz - 22.05 kHz) • TRUE LOSSLESS VERIFIED</text><line x1="20" y1="50" x2="740" y2="50" stroke="#10B981" stroke-dasharray="4 4" stroke-opacity="0.45"/><text x="655" y="45" fill="#A7F3D0" font-family="monospace" font-size="11">20.0 kHz Cutoff</text><rect x="20" y="55" width="720" height="185" fill="#0D4E5E" fill-opacity="0.55" rx="6"/></svg>`;
+      const specSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="280" viewBox="0 0 760 280"><defs><linearGradient id="specLine" x1="0" y1="0" x2="1" y2="0"><stop offset="0%" stop-color="#E85D43"/><stop offset="52%" stop-color="#D96B96"/><stop offset="100%" stop-color="#8A7AE8"/></linearGradient><linearGradient id="specGrad" x1="0" y1="1" x2="0" y2="0"><stop offset="0%" stop-color="#E85D43" stop-opacity="0.34"/><stop offset="52%" stop-color="#D96B96" stop-opacity="0.22"/><stop offset="100%" stop-color="#8A7AE8" stop-opacity="0.06"/></linearGradient></defs><rect width="760" height="280" fill="#F4F3F0"/><text x="20" y="28" fill="#0B0B0C" font-family="monospace" font-size="12" font-weight="600">FFMPEG ACOUSTIC SPECTROGRAM (0 Hz - 22.05 kHz) • TRUE LOSSLESS VERIFIED</text><line x1="20" y1="50" x2="740" y2="50" stroke="#E85D43" stroke-dasharray="4 4" stroke-opacity="0.55"/><text x="646" y="45" fill="#55555E" font-family="monospace" font-size="11">20.0 kHz Cutoff</text><rect x="20" y="55" width="720" height="185" fill="#FFFFFF" stroke="rgba(11,11,12,0.12)" rx="6"/><rect x="20" y="55" width="720" height="185" fill="url(#specGrad)" rx="6"/><path d="M20 218 C140 165, 240 112, 360 128 C490 146, 595 86, 740 118" fill="none" stroke="url(#specLine)" stroke-width="2.5"/></svg>`;
       return sendJson(res, 200, {
         ok: true,
         file_name: track.file_name,

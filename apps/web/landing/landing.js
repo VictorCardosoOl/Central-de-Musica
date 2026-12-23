@@ -89,7 +89,7 @@
             </ol>
             <div class="lp-stage-foot">
               <span>O mesmo fluxo do desktop pronto para inspecionar no navegador.</span>
-              <a href="/app/?autostart=1" class="lp-btn lp-btn-light-capsule lp-btn-sm">
+              <a href="/app/?autostart=1" class="lp-btn lp-btn-primary lp-btn-sm">
                 <span>Abrir no Web App</span>
               </a>
             </div>
@@ -131,7 +131,7 @@
             </ul>
             <div class="lp-stage-foot">
               <span>Compatível com importação de CDs e pastas locais no Windows.</span>
-              <a href="#instalar" class="lp-btn lp-btn-light-capsule lp-btn-sm">
+              <a href="#instalar" class="lp-btn lp-btn-primary lp-btn-sm">
                 <span>Baixar para Windows</span>
               </a>
             </div>
@@ -176,36 +176,36 @@
 
           <svg class="lp-eq-svg" viewBox="0 0 480 180" role="img" aria-label="Curva de equalização 3 bandas do Central Studio">
             <defs>
-              <linearGradient id="eqFillGrad" x1="0" y1="0" x2="0" y2="1">
-                <stop offset="0%" stop-color="#8CC4CE" stop-opacity="0.38" />
-                <stop offset="100%" stop-color="#8CC4CE" stop-opacity="0" />
+              <linearGradient id="eqStrokeGrad" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stop-color="#0B3B2E" />
+                <stop offset="36%" stop-color="#115E49" />
+                <stop offset="68%" stop-color="#0D4E5E" />
+                <stop offset="100%" stop-color="#2FA39A" />
               </linearGradient>
-              <filter id="eqDotGlow" x="-80%" y="-80%" width="260%" height="260%">
-                <feGaussianBlur stdDeviation="3.2" result="blur" />
-                <feMerge>
-                  <feMergeNode in="blur" />
-                  <feMergeNode in="SourceGraphic" />
-                </feMerge>
-              </filter>
+              <linearGradient id="eqFillGrad" x1="0" y1="0" x2="1" y2="1">
+                <stop offset="0%" stop-color="#0B3B2E" stop-opacity="0.18" />
+                <stop offset="50%" stop-color="#0D4E5E" stop-opacity="0.18" />
+                <stop offset="100%" stop-color="#67C4BA" stop-opacity="0.04" />
+              </linearGradient>
             </defs>
             <!-- Grid lines -->
-            <line x1="16" y1="36" x2="464" y2="36" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 4" />
-            <line x1="16" y1="90" x2="464" y2="90" stroke="rgba(255,255,255,0.22)" />
-            <line x1="16" y1="144" x2="464" y2="144" stroke="rgba(255,255,255,0.08)" stroke-dasharray="3 4" />
-            <line x1="88" y1="22" x2="88" y2="156" stroke="rgba(255,255,255,0.07)" />
-            <line x1="240" y1="22" x2="240" y2="156" stroke="rgba(255,255,255,0.07)" />
-            <line x1="392" y1="22" x2="392" y2="156" stroke="rgba(255,255,255,0.07)" />
+            <line x1="16" y1="36" x2="464" y2="36" stroke="rgba(8,28,27,0.08)" stroke-dasharray="3 4" />
+            <line x1="16" y1="90" x2="464" y2="90" stroke="rgba(8,28,27,0.22)" />
+            <line x1="16" y1="144" x2="464" y2="144" stroke="rgba(8,28,27,0.08)" stroke-dasharray="3 4" />
+            <line x1="88" y1="22" x2="88" y2="156" stroke="rgba(8,28,27,0.07)" />
+            <line x1="240" y1="22" x2="240" y2="156" stroke="rgba(8,28,27,0.07)" />
+            <line x1="392" y1="22" x2="392" y2="156" stroke="rgba(8,28,27,0.07)" />
 
             <path id="lp-eq-fill" d="${fillD}" fill="url(#eqFillGrad)" />
-            <path id="lp-eq-curve" d="${curveD}" fill="none" stroke="#FFFFFF" stroke-width="2.4" stroke-linecap="round" />
+            <path id="lp-eq-curve" d="${curveD}" fill="none" stroke="url(#eqStrokeGrad)" stroke-width="2.75" stroke-linecap="round" />
 
-            <circle id="lp-eq-dot-low" cx="88" cy="${toY(preset.low)}" r="5" fill="#8CC4CE" stroke="#041920" stroke-width="2" filter="url(#eqDotGlow)" />
-            <circle id="lp-eq-dot-mid" cx="240" cy="${toY(preset.mid)}" r="5" fill="#FFFFFF" stroke="#041920" stroke-width="2" filter="url(#eqDotGlow)" />
-            <circle id="lp-eq-dot-air" cx="392" cy="${toY(preset.air)}" r="5" fill="#8CC4CE" stroke="#041920" stroke-width="2" filter="url(#eqDotGlow)" />
+            <circle id="lp-eq-dot-low" cx="88" cy="${toY(preset.low)}" r="5" fill="#0B3B2E" stroke="#FFFFFF" stroke-width="2" />
+            <circle id="lp-eq-dot-mid" cx="240" cy="${toY(preset.mid)}" r="5" fill="#0D4E5E" stroke="#FFFFFF" stroke-width="2" />
+            <circle id="lp-eq-dot-air" cx="392" cy="${toY(preset.air)}" r="5" fill="#2FA39A" stroke="#FFFFFF" stroke-width="2" />
 
-            <text x="88" y="173" fill="rgba(255,255,255,0.56)" font-family="IBM Plex Mono, monospace" font-size="10.5" text-anchor="middle">80 Hz</text>
-            <text x="240" y="173" fill="rgba(255,255,255,0.56)" font-family="IBM Plex Mono, monospace" font-size="10.5" text-anchor="middle">1.2 kHz</text>
-            <text x="392" y="173" fill="rgba(255,255,255,0.56)" font-family="IBM Plex Mono, monospace" font-size="10.5" text-anchor="middle">10 kHz</text>
+            <text x="88" y="173" fill="#3D5252" font-family="JetBrains Mono, monospace" font-size="10.5" text-anchor="middle">80 Hz</text>
+            <text x="240" y="173" fill="#3D5252" font-family="JetBrains Mono, monospace" font-size="10.5" text-anchor="middle">1.2 kHz</text>
+            <text x="392" y="173" fill="#3D5252" font-family="JetBrains Mono, monospace" font-size="10.5" text-anchor="middle">10 kHz</text>
           </svg>
 
           <div class="lp-eq-presets" role="group" aria-label="Perfis de equalização">
@@ -214,7 +214,7 @@
 
           <div class="lp-stage-foot">
             <span>Equalizador Biquad real ativo dentro do aplicativo web instalável.</span>
-            <a href="/app/?autostart=1" class="lp-btn lp-btn-light-capsule lp-btn-sm">
+            <a href="/app/?autostart=1" class="lp-btn lp-btn-primary lp-btn-sm">
               <span>Testar no Player</span>
             </a>
           </div>
@@ -333,9 +333,13 @@
     }
 
     return {
-      set(next) {
+      set(next, immediate) {
         target = next;
-        if (REDUCED_MOTION) {
+        if (immediate || REDUCED_MOTION) {
+          if (raf) window.cancelAnimationFrame(raf);
+          raf = 0;
+          last = 0;
+          vel = 0;
           val = next;
           onUpdate(val);
           return;
@@ -577,11 +581,8 @@
           return;
         }
 
-        const useCurtain = anchor.classList.contains("lp-nav-link") || anchor.id === "lp-fab-cta";
-        if (useCurtain) {
-          navigateWithCurtain(target, -74);
-        } else if (lenis && !REDUCED_MOTION) {
-          lenis.scrollTo(target, { offset: -74, duration: 1.45 });
+        if (lenis && !REDUCED_MOTION) {
+          lenis.scrollTo(target, { offset: -74, duration: 1.15 });
         } else {
           target.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth" });
         }
@@ -607,19 +608,43 @@
     let hidden = false;
     let activeLink = null;
     let hoveredLink = null;
+    let indCurX = 0;
+    let indCurW = 0;
+    let indReady = false;
+    const indSpringCfg = { stiffness: 420, damping: 34, mass: 0.72, restDelta: 0.05 };
+    const paintIndicator = () => {
+      if (!indicator) return;
+      indicator.style.width = `${Math.max(0, indCurW).toFixed(2)}px`;
+      indicator.style.transform = `translate3d(${indCurX.toFixed(2)}px, 0, 0)`;
+    };
+    const indSpringX = indicator
+      ? createSpring(0, indSpringCfg, (v) => {
+          indCurX = v;
+          paintIndicator();
+        })
+      : null;
+    const indSpringW = indicator
+      ? createSpring(0, indSpringCfg, (v) => {
+          indCurW = v;
+          paintIndicator();
+        })
+      : null;
 
-    const positionIndicator = (targetLink) => {
-      if (!indicator || !nav) return;
+    const positionIndicator = (targetLink, immediate) => {
+      if (!indicator || !nav || !indSpringX || !indSpringW) return;
       if (!targetLink) {
         indicator.classList.remove("is-visible");
+        indReady = false;
         return;
       }
       const navRect = nav.getBoundingClientRect();
       const linkRect = targetLink.getBoundingClientRect();
       if (!linkRect.width) return;
       const offsetX = linkRect.left - navRect.left;
-      indicator.style.width = `${linkRect.width.toFixed(1)}px`;
-      indicator.style.transform = `translate3d(${offsetX.toFixed(1)}px, 0, 0)`;
+      const snap = Boolean(immediate || !indReady || REDUCED_MOTION);
+      indReady = true;
+      indSpringX.set(offsetX, snap);
+      indSpringW.set(linkRect.width, snap);
       indicator.classList.add("is-visible");
     };
 
@@ -704,7 +729,7 @@
 
     if (lenis) lenis.on("scroll", onScroll);
     window.addEventListener("scroll", onScroll, { passive: true });
-    window.addEventListener("resize", () => positionIndicator(hoveredLink || activeLink), { passive: true });
+    window.addEventListener("resize", () => positionIndicator(hoveredLink || activeLink, true), { passive: true });
     window.addEventListener(
       "pointermove",
       (e) => {
@@ -758,8 +783,9 @@
           if (target) {
             e.preventDefault();
             window.setTimeout(() => {
-              navigateWithCurtain(target, -74);
-            }, 220);
+              if (lenis && !REDUCED_MOTION) lenis.scrollTo(target, { offset: -74, duration: 1.1 });
+              else target.scrollIntoView({ behavior: REDUCED_MOTION ? "auto" : "smooth" });
+            }, 180);
           }
         }
       });
@@ -1240,7 +1266,7 @@
           return;
         }
 
-        const st = ST ? { trigger: el, start: "top 90%", once: true } : undefined;
+        const st = ST ? { trigger: el, start: "top 96%", once: true } : undefined;
 
         if (variant === "clip") {
           const inner = document.createElement("span");
@@ -1250,7 +1276,16 @@
           gsap.fromTo(
             inner,
             { yPercent: 105, opacity: 0.01 },
-            { yPercent: 0, opacity: 1, duration: 0.9, delay, ease: "power3.out", clearProps: "transform", scrollTrigger: st }
+            {
+              yPercent: 0,
+              opacity: 1,
+              duration: 0.65,
+              delay,
+              ease: "power3.out",
+              clearProps: "transform",
+              onComplete: () => { el.style.overflow = "visible"; },
+              scrollTrigger: st,
+            }
           );
         } else if (variant === "blur") {
           gsap.fromTo(
@@ -1568,7 +1603,7 @@
     window.addEventListener("scroll", updateScrollDrift, { passive: true });
 
     const SURFACE_SELECTOR =
-      ".lp-header-shell, .lp-hero, .lp-cinema-frame, .lp-vinyl-figure, .lp-chapter-item, .lp-studio-band, .lp-specimen-visual, .lp-release-row, .lp-acc-item";
+      ".lp-header-shell, .lp-hero, .lp-cinema-frame, .lp-vinyl-figure, .lp-chapter-item, .lp-studio-band, .lp-specimen-visual, .lp-release-row, .lp-acc-item, .lp-btn-outline, .lp-tab-capsule, .lp-preset-capsule";
 
     document.addEventListener(
       "pointermove",

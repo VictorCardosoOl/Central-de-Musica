@@ -28,6 +28,18 @@ window.StudioManagerMixin = {
       this.pushNavHistory("manager", this.activeManagerSub);
     }
     this.updateBreadcrumb();
+    const activePanel = document.getElementById(`mgr-sub-${this.activeManagerSub}`);
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(
+        document.querySelector(".manager-subtabs"),
+        ".pill-tab",
+        Boolean(opts.immediate)
+      );
+      window.StudioMotion.animateSubPanelEnter(activePanel);
+      if (activePanel) {
+        window.StudioMotion.syncSegmentedGliders(true, activePanel);
+      }
+    }
     if (this.activeManagerSub === "duplicates") this.loadDuplicatesAndVersions(true);
     if (this.activeManagerSub === "health") this.loadCurationHealth();
     if (this.activeManagerSub === "builder") {
@@ -86,7 +98,7 @@ window.StudioManagerMixin = {
         return `
         <article class="staging-card">
           <div class="staging-card-head">
-            <div class="staging-thumb">${thumb}</div>
+            <div class="staging-thumb" data-cover-tilt="12">${thumb}</div>
             <div class="staging-head-meta">
               <div class="staging-file-line">
                 <strong>${this.esc(fileName)}</strong>
@@ -220,6 +232,13 @@ window.StudioManagerMixin = {
     document.querySelectorAll("#dup-filter-tabs .pill-tab").forEach((b) => {
       b.classList.toggle("active", b.dataset.filter === this.dupFilter);
     });
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(
+        document.getElementById("dup-filter-tabs"),
+        ".pill-tab",
+        false
+      );
+    }
     this.renderDuplicatesList();
   },
 
@@ -259,7 +278,7 @@ window.StudioManagerMixin = {
             return `
             <div class="dup-item-row">
               <div class="dup-item-main">
-                <div class="dup-item-art">${t.cover_url ? `<img src="${this.esc(t.cover_url)}" alt="" />` : ICONS.music}</div>
+                <div class="dup-item-art" data-cover-tilt="12">${t.cover_url ? `<img src="${this.esc(t.cover_url)}" alt="" />` : ICONS.music}</div>
                 <div class="dup-item-info">
                   <div class="dup-item-title-line">
                     <strong>${this.esc(t.title)}</strong>
@@ -316,8 +335,8 @@ window.StudioManagerMixin = {
         const isAdded = this.builderTracks.some((x) => x.file_path === t.file_path);
         return `
         <div class="builder-track-row ${isAdded ? "is-added" : ""}">
-          <div class="builder-row-art">${t.cover_url ? `<img src="${this.esc(t.cover_url)}" alt="" />` : ICONS.music}</div>
-          <div style="min-width:0;flex:1;">
+          <div class="builder-row-art" data-cover-tilt="12">${t.cover_url ? `<img src="${this.esc(t.cover_url)}" alt="" />` : ICONS.music}</div>
+          <div class="builder-row-copy">
             <strong>${this.esc(t.title)}</strong>
             <div class="muted-sm">${this.esc(t.artist)} • ${this.esc(t.album)}</div>
           </div>
@@ -388,8 +407,8 @@ window.StudioManagerMixin = {
         (t, idx) => `
         <div class="builder-track-row">
           <span class="builder-track-num">${String(idx + 1).padStart(2, "0")}</span>
-          <input type="text" class="compact-input mgr-rect-input" style="flex:1;min-width:120px;" value="${this.esc(t.new_title)}" data-builder-title-idx="${idx}" aria-label="Nome da faixa ${idx + 1}" />
-          <div style="display:flex;gap:4px;">
+          <input type="text" class="compact-input mgr-rect-input builder-title-input" value="${this.esc(t.new_title)}" data-builder-title-idx="${idx}" aria-label="Nome da faixa ${idx + 1}" />
+          <div class="builder-track-actions">
             <button type="button" class="btn btn-xs btn-subtle" data-action="builder-move-up" data-idx="${idx}" title="Subir">↑</button>
             <button type="button" class="btn btn-xs btn-subtle" data-action="builder-move-down" data-idx="${idx}" title="Descer">↓</button>
             <button type="button" class="btn btn-xs btn-danger-ghost" data-action="builder-remove" data-idx="${idx}" title="Remover">✕</button>
@@ -512,7 +531,7 @@ window.StudioManagerMixin = {
         <div class="builder-track-row mgr-health-row">
           <label class="check-item mgr-health-check">
             <input type="checkbox" class="curation-chk" checked data-file-path="${this.esc(it.file_path)}" />
-            <div class="builder-row-art">${coverUrl ? `<img src="${this.esc(coverUrl)}" alt="" />` : ICONS.music}</div>
+            <div class="builder-row-art" data-cover-tilt="12">${coverUrl ? `<img src="${this.esc(coverUrl)}" alt="" />` : ICONS.music}</div>
             <div class="mgr-health-meta">
               <strong>${this.esc(it.title)}</strong>
               <div class="muted-sm">${this.esc(it.artist)} • ${this.esc(it.album)} ${it.year ? `(${this.esc(it.year)})` : ""}</div>

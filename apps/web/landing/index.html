@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#062C36" />
+  <meta name="theme-color" content="#F4F7F5" />
   <meta name="application-name" content="Central Studio" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,7 +20,7 @@
   <link rel="apple-touch-icon" href="/apple-touch-icon.png" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,WONK,wght@0,9..144,0..100,0..1,300..600;1,9..144,0..100,0..1,300..500&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,600;1,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="/landing/landing.css" />
   <script type="application/ld+json">
   {
@@ -140,7 +140,7 @@
   <!-- Top Bar — 3 zonas estritas em linha única com cápsula flutuante no scroll -->
   <header class="lp-header" id="lp-header">
     <div class="lp-header-shell" id="lp-header-shell">
-      <div class="lp-header-inner">
+      <div class="lp-header-inner container-custom">
         <a href="#topo" class="lp-brand" aria-label="Central Studio — Início">
           <span class="lp-brand-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none">
@@ -188,19 +188,21 @@
     <!-- 1. ABERTURA EDITORIAL DE ESTÚDIO -->
     <section class="lp-hero">
       <div class="lp-hero-silk" aria-hidden="true">
+        <div class="lp-hero-aura-texture"></div>
         <svg viewBox="0 0 1440 720" preserveAspectRatio="none">
           <defs>
             <linearGradient id="lpSilkGradA" x1="0%" y1="0%" x2="100%" y2="85%">
-              <stop offset="0%" stop-color="#062C36" stop-opacity="0" />
-              <stop offset="32%" stop-color="#0D4E5E" stop-opacity="0.14" />
-              <stop offset="68%" stop-color="#4D98A6" stop-opacity="0.16" />
-              <stop offset="100%" stop-color="#BEE3EA" stop-opacity="0" />
+              <stop offset="0%" stop-color="#F4F7F5" stop-opacity="0" />
+              <stop offset="28%" stop-color="#67C4BA" stop-opacity="0.26" />
+              <stop offset="56%" stop-color="#197683" stop-opacity="0.22" />
+              <stop offset="82%" stop-color="#115E49" stop-opacity="0.18" />
+              <stop offset="100%" stop-color="#0B3B2E" stop-opacity="0" />
             </linearGradient>
             <linearGradient id="lpSilkGradB" x1="100%" y1="10%" x2="10%" y2="90%">
-              <stop offset="0%" stop-color="#146375" stop-opacity="0" />
-              <stop offset="40%" stop-color="#3A8E9E" stop-opacity="0.12" />
-              <stop offset="76%" stop-color="#9BD1DC" stop-opacity="0.15" />
-              <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0" />
+              <stop offset="0%" stop-color="#0D4E5E" stop-opacity="0" />
+              <stop offset="36%" stop-color="#2FA39A" stop-opacity="0.20" />
+              <stop offset="68%" stop-color="#115E49" stop-opacity="0.18" />
+              <stop offset="100%" stop-color="#F4F7F5" stop-opacity="0" />
             </linearGradient>
           </defs>
           <path
@@ -215,7 +217,7 @@
           />
         </svg>
       </div>
-      <div class="lp-container">
+      <div class="lp-container container-custom">
         <div class="lp-hero-masthead">
           <p class="lp-hero-edition" data-reveal="translate">
             <span>Edição 7.0</span>
@@ -298,15 +300,10 @@
     </section>
 
     <!-- 2. O OFÍCIO — ÍNDICE EDITORIAL COM GALERIA STICKY (SEM CARDS BENTO GENÉRICOS) -->
-    <section class="lp-section lp-section-editorial" id="oficio">
-      <div class="lp-container lp-editorial-grid">
+    <section class="lp-section lp-section-editorial" id="oficio" aria-labelledby="heading-oficio">
+      <div class="lp-container container-custom lp-editorial-grid">
         <aside class="lp-editorial-sticky">
-          <div class="lp-archive-line" data-archive-line>
-            <span class="lp-archive-num">01</span>
-            <span class="lp-archive-rule" aria-hidden="true"></span>
-            <span class="lp-archive-label">O Ofício</span>
-          </div>
-          <h2 class="lp-section-title" data-reveal="clip">
+          <h2 class="lp-section-title" id="heading-oficio" data-reveal="clip">
             Cuidado de selo fonográfico em cada arquivo salvo no disco.
           </h2>
           <p class="lp-section-sub">
@@ -404,22 +401,17 @@
       </div>
     </section>
 
-    <!-- 3. LABORATÓRIO ACÚSTICO (FAIXA PROFUNDA AZUL PETRÓLEO + AURORA ORGÂNICA + DSP INTERATIVO REAL) -->
-    <section class="lp-studio-band" id="acustica">
+    <!-- 3. LABORATÓRIO ACÚSTICO (ARCHIVAL EDITORIAL LIGHT + GRADIENT PRECISION + DSP INTERATIVO) -->
+    <section class="lp-studio-band" id="acustica" aria-labelledby="heading-acustica">
       <div class="lp-aurora-field" aria-hidden="true">
         <div class="lp-aurora-plume is-a"></div>
         <div class="lp-aurora-plume is-b"></div>
         <div class="lp-aurora-plume is-c"></div>
       </div>
-      <div class="lp-container">
+      <div class="lp-container container-custom">
         <div class="lp-studio-head">
           <div class="lp-studio-head-copy">
-            <div class="lp-archive-line is-light" data-archive-line>
-              <span class="lp-archive-num">02</span>
-              <span class="lp-archive-rule" aria-hidden="true"></span>
-              <span class="lp-archive-label">Engenharia Acústica</span>
-            </div>
-            <h2 class="lp-section-title is-light" data-reveal="clip">
+            <h2 class="lp-section-title" id="heading-acustica" data-reveal="clip">
               Por dentro do motor de <em>áudio</em> e catalogação.
             </h2>
           </div>
@@ -438,15 +430,10 @@
     </section>
 
     <!-- 4. FOLHA DE RELEASE — BAIXAR & INSTALAR (SEM CARDS GENÉRICOS, ARQUITETURA EDITORIAL) -->
-    <section class="lp-section lp-section-install" id="instalar">
-      <div class="lp-container">
+    <section class="lp-section lp-section-install" id="instalar" aria-labelledby="heading-instalar">
+      <div class="lp-container container-custom">
         <div class="lp-install-header">
-          <div class="lp-archive-line" data-archive-line>
-            <span class="lp-archive-num">03</span>
-            <span class="lp-archive-rule" aria-hidden="true"></span>
-            <span class="lp-archive-label">Baixar &amp; Instalar</span>
-          </div>
-          <h2 class="lp-section-title" data-reveal="clip">
+          <h2 class="lp-section-title" id="heading-instalar" data-reveal="clip">
             Instale no Windows ou direto pelo <em>navegador</em>.
           </h2>
           <p class="lp-section-sub">
@@ -571,15 +558,10 @@
     </section>
 
     <!-- 5. REQUISITOS E PERGUNTAS FREQUENTES -->
-    <section class="lp-section lp-section-faq" id="requisitos">
-      <div class="lp-container lp-faq-layout">
+    <section class="lp-section lp-section-faq" id="requisitos" aria-labelledby="heading-requisitos">
+      <div class="lp-container container-custom lp-faq-layout">
         <div class="lp-faq-intro">
-          <div class="lp-archive-line" data-archive-line>
-            <span class="lp-archive-num">04</span>
-            <span class="lp-archive-rule" aria-hidden="true"></span>
-            <span class="lp-archive-label">Requisitos &amp; Dúvidas</span>
-          </div>
-          <h2 class="lp-section-title" data-reveal="clip">
+          <h2 class="lp-section-title" id="heading-requisitos" data-reveal="clip">
             Perguntas frequentes sobre instalação.
           </h2>
           <p class="lp-section-sub">
@@ -648,10 +630,10 @@
     </section>
   </main>
 
-  <!-- RODAPÉ COM TRANSIÇÃO BRANCA CONTÍNUA PARA O HORIZONTE AZUL PETRÓLEO -->
+  <!-- RODAPÉ COM TRANSIÇÃO ALABASTRO CONTÍNUA PARA AURA EDITORIAL -->
   <footer class="lp-footer" aria-label="Rodapé Central Studio">
     <div class="lp-footer-horizon" aria-hidden="true"></div>
-    <div class="lp-container lp-footer-inner">
+    <div class="lp-container container-custom lp-footer-inner">
       <div class="lp-footer-brand">
         <strong data-flip-link>Central Studio</strong>
         <span class="lp-footer-sep" aria-hidden="true">·</span>
@@ -712,7 +694,7 @@
         </div>
       </nav>
       <div class="lp-drawer-foot">
-        <a href="#instalar" class="lp-btn lp-btn-light-capsule lp-drawer-cta">
+        <a href="#instalar" class="lp-btn lp-btn-primary lp-drawer-cta">
           <span>Baixar para Windows</span>
         </a>
         <p class="lp-drawer-note">Edição 7.0 · FLAC 16-bit · MP3 320 kbps · EBU R128</p>

@@ -18,14 +18,23 @@ window.StudioModalsMixin = {
     if (!message) return;
     const stack = document.getElementById("toast-stack");
     if (!stack) return;
+    while (stack.children.length >= 4) {
+      stack.firstElementChild.remove();
+    }
     const toast = document.createElement("div");
     toast.className = `toast ${kind === "error" || kind === "warning" ? "error" : ""}`;
-    toast.textContent = message;
+    const labelSpan = document.createElement("span");
+    labelSpan.className = "toast-msg";
+    labelSpan.textContent = message;
+    const progressBar = document.createElement("span");
+    progressBar.className = "toast-progress";
+    progressBar.setAttribute("aria-hidden", "true");
+    toast.appendChild(labelSpan);
+    toast.appendChild(progressBar);
     stack.appendChild(toast);
     setTimeout(() => {
-      toast.style.opacity = "0";
-      toast.style.transition = "opacity 220ms ease";
-      setTimeout(() => toast.remove(), 240);
+      toast.classList.add("is-leaving");
+      setTimeout(() => toast.remove(), 260);
     }, 3600);
   },
 
@@ -160,6 +169,9 @@ window.StudioModalsMixin = {
     this.filterCommands("");
     if (window.StudioMotion) {
       window.StudioMotion.openModal(modal, modal.querySelector(".cmd-palette-box"), listEl, () => this.closeModals());
+      if (typeof window.StudioMotion.animateCommandRows === "function") {
+        window.StudioMotion.animateCommandRows(listEl);
+      }
     } else {
       modal.classList.remove("hidden");
     }

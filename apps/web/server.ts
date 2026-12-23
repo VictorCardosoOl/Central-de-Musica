@@ -12,6 +12,10 @@ import {
   parseOmniboxQuery,
   parseLrcLines,
   generateSvgCoverDataUri,
+  resolveMediaProfile,
+  formatByteSize,
+  summarizeQueueMetrics,
+  stepQueueItemsProgress,
 } from "./core/studio_core.js";
 
 const __filename = fileURLToPath(import.meta.url);
@@ -366,12 +370,35 @@ function pushToast(message: string, kind = "info") {
 
 function buildSnapshot() {
   const drainedToasts = studioState.toasts.splice(0, studioState.toasts.length);
+  const qm = summarizeQueueMetrics(
+    studioState.collection?.items || [],
+    studioState.is_paused
+  );
+  const queueMetrics = {
+    ...qm,
+    overall_progress: qm.progress,
+    speed_bps: qm.speedBps,
+    speed_label: qm.speedLabel,
+    eta_seconds: qm.etaSeconds,
+    eta_label: qm.etaLabel,
+    downloaded_bytes: qm.downloadedBytes,
+    total_bytes: qm.totalBytes,
+    active_count: qm.activeCount,
+    paused_count: qm.pausedCount,
+    pending_count: qm.pendingCount,
+    done_count: qm.doneCount,
+    error_count: qm.errorCount,
+    audio_count: qm.audioCount,
+    video_count: qm.videoCount,
+    is_paused: qm.isPaused,
+  };
   return {
     settings: studioState.settings,
     status: studioState.status,
     is_processing: studioState.is_processing,
     is_analyzing: studioState.is_analyzing,
     is_paused: studioState.is_paused,
+    queue_metrics: queueMetrics,
     editor: studioState.editor,
     collection: studioState.collection,
     session_completed: studioState.session_completed,
@@ -386,9 +413,16 @@ function buildSnapshot() {
 }
 
 function populateCollectionFromInput(rawInput: string) {
-  const parsed = parseOmniboxQuery(rawInput, studioState.library);
+  const parsed = parseOmniboxQuery(rawInput, studioState.library, {
+    downloadMode: studioState.settings.download_mode,
+    quality: studioState.settings.quality,
+  });
   const first = parsed.items[0];
   const origin = inferOriginFromArtist(first.uploader, first.title);
+  const profile = resolveMediaProfile(
+    studioState.settings.download_mode,
+    studioState.settings.quality
+  );
   studioState.editor = {
     ...studioState.editor,
     title: first.title,
@@ -403,58 +437,61 @@ function populateCollectionFromInput(rawInput: string) {
   const samplePath = buildTargetRelativePath(
     studioState.settings.folder_template,
     studioState.editor,
-    studioState.settings.download_mode === "video" ? "mp4" : "mp3"
+    profile.ext
   );
   studioState.collection = {
     header_title: parsed.header_title,
     header_subtitle: parsed.header_subtitle,
     sample_path: samplePath,
-    cover_b64: generateSvgCoverDataUri(first.title, `${first.uploader} • 1000×1000 1:1`, "#10B981"),
+    cover_b64: first.cover_url || generateSvgCoverDataUri(first.title, `${first.uploader} • 1000×1000 1:1`, "#0D4E5E"),
     items: parsed.items,
   };
+  studioState.is_processing = false;
+  studioState.is_paused = false;
+  stopQueueWorker();
   studioState.status = {
     badge: "DETECTADO",
     kind: "info",
-    text: `${parsed.items.length} item(ns) prontos na fila de preparação.`,
+    text: `${parsed.items.length} item(ns) prontos (${profile.formatLabel}).`,
     progress: 0,
   };
 }
 
-function completeQueueProcessing() {
-  if (!studioState.collection) return;
-  const selected = studioState.collection.items.filter((i) => i.selected && i.state !== "done");
-  if (!selected.length) {
-    studioState.is_processing = false;
-    return;
+let queueWorkerTimer: ReturnType<typeof setInterval> | null = null;
+let queueTickSeq = 0;
+
+function stopQueueWorker() {
+  if (queueWorkerTimer) {
+    clearInterval(queueWorkerTimer);
+    queueWorkerTimer = null;
   }
-  const nowStr = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
-  const artistsSet = new Set<string>();
-  let lastRelPath = "";
-  let lastFilePath = "";
+}
 
-  selected.forEach((it) => {
-    it.state = "done";
-    it.progress = 1;
-    it.status_text = `Concluído às ${nowStr}`;
-    const origin = inferOriginFromArtist(it.uploader, it.title);
-    const relPath = buildTargetRelativePath(
-      studioState.settings.folder_template,
-      {
-        origin,
-        artist: it.uploader,
-        title: it.title,
-        album: studioState.editor.album || "Singles",
-      },
-      "mp3"
-    );
-    const fullPath = `${studioState.settings.download_folder}\\${relPath.replace(/\//g, "\\")}`;
-    it.saved_path = fullPath;
-    it.rel_path = relPath;
-    it.folder_path = path.dirname(fullPath);
-    lastRelPath = relPath;
-    lastFilePath = fullPath;
-    artistsSet.add(it.uploader);
+function finalizeCompletedQueueItem(it: QueueItem, nowStr: string): { relPath: string; fullPath: string } {
+  const isVideo = it.media_type === "video";
+  const profile = resolveMediaProfile(
+    isVideo ? "video" : "musica",
+    it.format || studioState.settings.quality
+  );
+  const origin = inferOriginFromArtist(it.uploader, it.title);
+  const relPath = buildTargetRelativePath(
+    studioState.settings.folder_template,
+    {
+      origin,
+      artist: it.uploader,
+      title: it.title,
+      album: studioState.editor.album || "Singles",
+    },
+    profile.ext
+  );
+  const fullPath = `${studioState.settings.download_folder}\\${relPath.replace(/\//g, "\\")}`;
+  it.saved_path = fullPath;
+  it.rel_path = relPath;
+  it.folder_path = path.dirname(fullPath);
+  it.status_text = `Concluído às ${nowStr}`;
+  it.stage_label = "Concluído";
 
+  if (!studioState.session_completed.some((sc) => sc.item_id === it.item_id)) {
     studioState.session_completed.unshift({
       item_id: it.item_id,
       title: it.title,
@@ -463,63 +500,134 @@ function completeQueueProcessing() {
       file_path: fullPath,
       rel_path: relPath,
       folder_path: it.folder_path,
-      format: "MP3 320 kbps",
+      cover_url: it.cover_url || studioState.collection?.cover_b64 || "",
+      format: it.format || profile.formatLabel,
+      media_type: it.media_type || profile.mediaType,
+      total_bytes: it.total_bytes || profile.estimatedBytes,
       completed_at: nowStr,
     });
+  }
 
-    if (!studioState.library.some((t) => t.file_path === fullPath)) {
-      studioState.library.unshift({
-        file_path: fullPath,
-        file_name: `${it.uploader} - ${it.title}.mp3`,
-        title: it.title,
-        artist: it.uploader,
-        album_artist: it.uploader,
-        album: studioState.editor.album || "Singles",
-        composer: studioState.editor.composer || it.uploader,
-        year: studioState.editor.year || "2026",
-        orig_year: studioState.editor.orig_year || "2026",
-        origin,
-        genre: studioState.editor.genre || "Pop & Rock",
-        isrc: studioState.editor.isrc || "BRCS22600099",
-        bpm: studioState.editor.bpm || "120",
-        key: studioState.editor.key || "Am (8A)",
-        format: "MP3 320 kbps",
-        bitrate_kbps: 320,
-        duration_sec: 240,
-        has_lrc: true,
-        synced_lyrics: studioState.editor.synced_lyrics || DEFAULT_LRC,
-        cover_url:
-          studioState.collection?.cover_b64 ||
-          generateSvgCoverDataUri(it.title, `${it.uploader} • 1:1`, "#10B981"),
-        cover_dims: "1000×1000",
-        cover_quality: "ok",
-        source_origin: "download",
-        needs_review: false,
-        exists: true,
-        duplicate_flag: null,
-      });
-    }
+  if (!studioState.library.some((t) => t.file_path === fullPath)) {
+    studioState.library.unshift({
+      file_path: fullPath,
+      file_name: `${it.uploader} - ${it.title}.${profile.ext}`,
+      title: it.title,
+      artist: it.uploader,
+      album_artist: it.uploader,
+      album: studioState.editor.album || "Singles",
+      composer: studioState.editor.composer || it.uploader,
+      year: studioState.editor.year || "2026",
+      orig_year: studioState.editor.orig_year || "2026",
+      origin,
+      genre: studioState.editor.genre || "Pop & Rock",
+      isrc: studioState.editor.isrc || "BRCS22600099",
+      bpm: studioState.editor.bpm || "120",
+      key: studioState.editor.key || "Am (8A)",
+      format: it.format || profile.formatLabel,
+      bitrate_kbps: profile.ext === "flac" ? 1042 : 320,
+      duration_sec: 240,
+      has_lrc: true,
+      synced_lyrics: studioState.editor.synced_lyrics || DEFAULT_LRC,
+      cover_url:
+        it.cover_url ||
+        studioState.collection?.cover_b64 ||
+        generateSvgCoverDataUri(it.title, `${it.uploader} • 1:1`, "#115E49"),
+      cover_dims: "1000×1000",
+      cover_quality: "ok",
+      source_origin: "download",
+      needs_review: false,
+      exists: true,
+      duplicate_flag: null,
+    });
+  }
+
+  return { relPath, fullPath };
+}
+
+function runQueueWorkerStep(dtSeconds = 0.25) {
+  if (!studioState.collection || !studioState.is_processing) {
+    stopQueueWorker();
+    return;
+  }
+
+  queueTickSeq += 1;
+  const parallelWorkers = Math.max(1, Number(studioState.settings.parallel_workers) || 2);
+  const res = stepQueueItemsProgress(studioState.collection.items, {
+    parallelWorkers,
+    dtSeconds,
+    tickSeed: queueTickSeq,
+    globalPaused: studioState.is_paused,
+    baseSpeedMultiplier: 0.65,
   });
 
+  studioState.collection.items = res.items;
+
+  const nowStr = new Date().toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" });
+  if (res.newlyCompletedIds.length > 0) {
+    for (const doneId of res.newlyCompletedIds) {
+      const target = studioState.collection.items.find((x) => x.item_id === doneId);
+      if (target) {
+        finalizeCompletedQueueItem(target, nowStr);
+      }
+    }
+  }
+
+  if (studioState.is_paused) {
+    studioState.status = {
+      badge: "PAUSADO",
+      kind: "warning",
+      text: `Fila pausada · ${Math.round(res.summary.progress * 100)}% (${formatByteSize(res.summary.downloadedBytes)} / ${formatByteSize(res.summary.totalBytes)})`,
+      progress: res.summary.progress,
+    };
+    return;
+  }
+
+  if (!res.allFinished) {
+    const activeLabel =
+      res.summary.activeCount > 0
+        ? `Baixando ${res.summary.activeCount} arquivo(s)`
+        : res.summary.pausedCount > 0
+        ? `${res.summary.pausedCount} item(ns) pausado(s)`
+        : "Preparando próximo item";
+    studioState.status = {
+      badge: res.summary.activeCount > 0 ? "BAIXANDO" : "PAUSADO",
+      kind: res.summary.activeCount > 0 ? "info" : "warning",
+      text: `${activeLabel} · ${res.summary.speedLabel} · ETA ${res.summary.etaLabel}`,
+      progress: res.summary.progress,
+    };
+    return;
+  }
+
+  stopQueueWorker();
   studioState.is_processing = false;
+  studioState.is_paused = false;
+
+  const doneItems = studioState.collection.items.filter((i) => i.state === "done");
+  const artistsSet = new Set<string>(doneItems.map((i) => i.uploader));
+  const lastDone = doneItems[doneItems.length - 1];
+
   studioState.status = {
     badge: "CONCLUÍDO",
     kind: "success",
-    text: `${selected.length} download(s) finalizado(s) com capa 1:1 e ficha técnica.`,
+    text: `${doneItems.length} download(s) finalizado(s) com capa 1:1 e ficha técnica.`,
     progress: 1,
   };
-  studioState.last_batch_summary = {
-    id: `sum_${Date.now()}`,
-    completed_count: selected.length,
-    failed_count: 0,
-    finished_at: nowStr,
-    artists: Array.from(artistsSet),
-    last_rel_path: lastRelPath,
-    last_file_path: lastFilePath,
-    last_dir: studioState.settings.download_folder,
-    last_title: selected[selected.length - 1].title,
-    last_artist: selected[selected.length - 1].uploader,
-  };
+  if (lastDone) {
+    studioState.last_batch_summary = {
+      id: `sum_${Date.now()}`,
+      completed_count: doneItems.length,
+      failed_count: 0,
+      finished_at: nowStr,
+      artists: Array.from(artistsSet),
+      last_rel_path: lastDone.rel_path || "",
+      last_file_path: lastDone.saved_path || "",
+      last_dir: studioState.settings.download_folder,
+      last_title: lastDone.title,
+      last_artist: lastDone.uploader,
+    };
+  }
+  pushToast(`${doneItems.length} download(s) concluído(s) com sucesso!`, "success");
 }
 
 app.get("/api/audio/stream", (_req, res) => {
@@ -539,7 +647,34 @@ app.post("/api/rpc", (req, res) => {
     case "update_settings": {
       const partial = args[0] || {};
       Object.assign(studioState.settings, partial);
-      return res.json({ ok: true, settings: studioState.settings });
+      if (
+        studioState.collection &&
+        ("download_mode" in partial || "quality" in partial || "folder_template" in partial)
+      ) {
+        const profile = resolveMediaProfile(
+          studioState.settings.download_mode,
+          studioState.settings.quality
+        );
+        studioState.collection.items.forEach((it, idx) => {
+          if (it.state === "pending") {
+            const sizeScale = 0.88 + ((idx * 17) % 5) * 0.08;
+            it.media_type = profile.mediaType;
+            it.format = profile.formatLabel;
+            it.total_bytes = Math.round(profile.estimatedBytes * sizeScale);
+            it.stage_label = profile.mediaType === "video" ? "Vídeo na fila" : "Áudio na fila";
+            if (!it.in_history) {
+              it.status_text = `${profile.mediaType === "video" ? "Vídeo" : "Áudio"} na fila · ${profile.formatLabel}`;
+            }
+          }
+        });
+        studioState.collection.sample_path = buildTargetRelativePath(
+          studioState.settings.folder_template,
+          studioState.editor,
+          profile.ext
+        );
+        studioState.collection.header_subtitle = `${studioState.collection.items.length} item(ns) · ${profile.formatLabel}`;
+      }
+      return res.json({ ok: true, settings: studioState.settings, snapshot: buildSnapshot() });
     }
 
     case "analyze_input": {
@@ -554,14 +689,17 @@ app.post("/api/rpc", (req, res) => {
       populateCollectionFromInput(urls[0] || "Sessão Multi-Links");
       if (studioState.collection && urls.length > 1) {
         urls.slice(1).forEach((u, idx) => {
-          const extra = parseOmniboxQuery(u, studioState.library);
+          const extra = parseOmniboxQuery(u, studioState.library, {
+            downloadMode: studioState.settings.download_mode,
+            quality: studioState.settings.quality,
+          });
           extra.items.forEach((it) => {
             it.index = studioState.collection!.items.length + 1;
             it.item_id = `q_multi_${Date.now()}_${idx}_${it.index}`;
             studioState.collection!.items.push(it);
           });
         });
-        studioState.collection.header_subtitle = `${studioState.collection.items.length} faixas combinadas na sessão Multi-Links`;
+        studioState.collection.header_subtitle = `${studioState.collection.items.length} itens combinados na sessão Multi-Links`;
       }
       pushToast(`${urls.length} links agrupados na fila de download!`, "success");
       return res.json({ ok: true });
@@ -580,6 +718,9 @@ app.post("/api/rpc", (req, res) => {
       const [mode, itemId, checked] = args;
       if (studioState.collection) {
         if (mode === "clear") {
+          stopQueueWorker();
+          studioState.is_processing = false;
+          studioState.is_paused = false;
           studioState.collection = null;
         } else if (mode === "all") {
           studioState.collection.items.forEach((i) => {
@@ -601,18 +742,129 @@ app.post("/api/rpc", (req, res) => {
       if (!studioState.collection || !studioState.collection.items.length) {
         return res.json({ ok: false, error: "A fila está vazia." });
       }
-      completeQueueProcessing();
-      return res.json({ ok: true });
+      const candidates = studioState.collection.items.filter(
+        (i) => i.selected && i.state !== "done"
+      );
+      if (!candidates.length) {
+        return res.json({ ok: false, error: "Marque ao menos um item pendente para baixar." });
+      }
+      studioState.is_processing = true;
+      studioState.is_paused = false;
+      studioState.collection.items.forEach((it) => {
+        if (it.selected && it.state !== "done") {
+          it.paused = false;
+        }
+      });
+      stopQueueWorker();
+      runQueueWorkerStep(0.18);
+      if (studioState.is_processing) {
+        queueWorkerTimer = setInterval(() => runQueueWorkerStep(0.25), 250);
+      }
+      return res.json({ ok: true, snapshot: buildSnapshot() });
     }
 
-    case "pause_resume_queue":
+    case "pause_resume_queue": {
+      if (!studioState.is_processing) {
+        return res.json({ ok: false, error: "Nenhum download em andamento para pausar." });
+      }
       studioState.is_paused = !studioState.is_paused;
-      return res.json({ ok: true, is_paused: studioState.is_paused });
+      runQueueWorkerStep(0.05);
+      return res.json({ ok: true, is_paused: studioState.is_paused, snapshot: buildSnapshot() });
+    }
 
-    case "cancel_queue":
+    case "toggle_item_pause": {
+      const itemId = String(args[0] || "");
+      if (!studioState.collection) return res.json({ ok: false });
+      const target = studioState.collection.items.find((i) => i.item_id === itemId);
+      if (!target || target.state === "done") return res.json({ ok: false });
+      target.paused = !Boolean(target.paused);
+      if (target.paused) {
+        target.state = "paused";
+        target.speed_bps = 0;
+        target.eta_seconds = null;
+        target.stage_label = "Pausado";
+        target.status_text = `Pausado em ${Math.round((target.progress || 0) * 100)}%`;
+      } else {
+        target.state = "active";
+        target.stage_label = target.media_type === "video" ? "Retomando vídeo" : "Retomando áudio";
+        target.status_text = target.stage_label;
+      }
+      if (studioState.is_processing && !studioState.is_paused) {
+        runQueueWorkerStep(0.05);
+      }
+      return res.json({ ok: true, paused: target.paused, snapshot: buildSnapshot() });
+    }
+
+    case "toggle_item_media_type": {
+      const itemId = String(args[0] || "");
+      if (!studioState.collection) return res.json({ ok: false });
+      const target = studioState.collection.items.find((i) => i.item_id === itemId);
+      if (!target || target.state !== "pending") return res.json({ ok: false });
+      const nextIsVideo = target.media_type !== "video";
+      const profile = resolveMediaProfile(
+        nextIsVideo ? "video" : "musica",
+        nextIsVideo ? "MP4 1080p Full HD" : "MP3 320 kbps"
+      );
+      target.media_type = profile.mediaType;
+      target.format = profile.formatLabel;
+      target.total_bytes = profile.estimatedBytes;
+      target.category = nextIsVideo ? "Vídeo Único" : target.category === "Playlist" ? "Playlist" : "Singles";
+      target.stage_label = nextIsVideo ? "Vídeo na fila" : "Áudio na fila";
+      target.status_text = `${nextIsVideo ? "Vídeo" : "Áudio"} na fila · ${profile.formatLabel}`;
+      return res.json({ ok: true, snapshot: buildSnapshot() });
+    }
+
+    case "cancel_queue": {
+      stopQueueWorker();
       studioState.is_processing = false;
+      studioState.is_paused = false;
+      if (studioState.collection) {
+        studioState.collection.items.forEach((it) => {
+          if (it.state !== "done") {
+            it.state = "pending";
+            it.progress = 0;
+            it.downloaded_bytes = 0;
+            it.speed_bps = 0;
+            it.eta_seconds = null;
+            it.paused = false;
+            it.stage_label = "Na fila";
+            it.status_text = "Cancelado · pronto na fila";
+          }
+        });
+      }
       studioState.status = { badge: "PRONTO", kind: "info", text: "Fila cancelada.", progress: 0 };
-      return res.json({ ok: true });
+      return res.json({ ok: true, snapshot: buildSnapshot() });
+    }
+
+    case "retry_queue_item": {
+      const itemId = String(args[0] || "");
+      const target = studioState.collection?.items.find((i) => i.item_id === itemId);
+      if (target) {
+        target.state = "pending";
+        target.progress = 0;
+        target.downloaded_bytes = 0;
+        target.speed_bps = 0;
+        target.paused = false;
+        target.error_detail = "";
+        target.status_text = "Pronto para tentar novamente";
+      }
+      return res.json({ ok: true, snapshot: buildSnapshot() });
+    }
+
+    case "retry_failed_items": {
+      studioState.collection?.items.forEach((it) => {
+        if (it.state === "error") {
+          it.state = "pending";
+          it.progress = 0;
+          it.downloaded_bytes = 0;
+          it.speed_bps = 0;
+          it.paused = false;
+          it.error_detail = "";
+          it.status_text = "Pronto para tentar novamente";
+        }
+      });
+      return res.json({ ok: true, snapshot: buildSnapshot() });
+    }
 
     case "dismiss_batch_summary":
       studioState.last_batch_summary = null;
@@ -806,19 +1058,27 @@ app.post("/api/rpc", (req, res) => {
       const track =
         studioState.library.find((t) => t.file_path === filePath) || studioState.library[0];
       const specSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="760" height="280" viewBox="0 0 760 280">
-        <rect width="760" height="280" fill="#07120E"/>
-        <text x="20" y="28" fill="#6EE7B7" font-family="monospace" font-size="13">FFMPEG ACOUSTIC SPECTROGRAM (0 Hz — 22.05 kHz) • TRUE LOSSLESS VERIFIED</text>
-        <line x1="20" y1="50" x2="740" y2="50" stroke="#10B981" stroke-dasharray="4 4" stroke-opacity="0.45"/>
-        <text x="655" y="45" fill="#A7F3D0" font-family="monospace" font-size="11">20.0 kHz Cutoff</text>
-        <rect x="20" y="55" width="720" height="185" fill="url(#specGrad)" rx="6"/>
         <defs>
+          <linearGradient id="specLine" x1="0" y1="0" x2="1" y2="0">
+            <stop offset="0%" stop-color="#0B3B2E"/>
+            <stop offset="28%" stop-color="#115E49"/>
+            <stop offset="56%" stop-color="#0D4E5E"/>
+            <stop offset="80%" stop-color="#197683"/>
+            <stop offset="100%" stop-color="#2FA39A"/>
+          </linearGradient>
           <linearGradient id="specGrad" x1="0" y1="1" x2="0" y2="0">
-            <stop offset="0%" stop-color="#34D399" stop-opacity="0.9"/>
-            <stop offset="50%" stop-color="#059669" stop-opacity="0.65"/>
-            <stop offset="85%" stop-color="#065F46" stop-opacity="0.4"/>
-            <stop offset="100%" stop-color="#07120E" stop-opacity="0.1"/>
+            <stop offset="0%" stop-color="#0B3B2E" stop-opacity="0.34"/>
+            <stop offset="50%" stop-color="#0D4E5E" stop-opacity="0.22"/>
+            <stop offset="100%" stop-color="#67C4BA" stop-opacity="0.10"/>
           </linearGradient>
         </defs>
+        <rect width="760" height="280" fill="#F4F7F5"/>
+        <text x="20" y="28" fill="#081C1B" font-family="monospace" font-size="12" font-weight="600">FFMPEG ACOUSTIC SPECTROGRAM (0 Hz — 22.05 kHz) • TRUE LOSSLESS VERIFIED</text>
+        <line x1="20" y1="50" x2="740" y2="50" stroke="#0D4E5E" stroke-dasharray="4 4" stroke-opacity="0.58"/>
+        <text x="646" y="45" fill="#3D5252" font-family="monospace" font-size="11">20.0 kHz Cutoff</text>
+        <rect x="20" y="55" width="720" height="185" fill="#FFFFFF" stroke="rgba(8,28,27,0.12)" rx="6"/>
+        <rect x="20" y="55" width="720" height="185" fill="url(#specGrad)" rx="6"/>
+        <path d="M20 218 C140 165, 240 112, 360 128 C490 146, 595 86, 740 118" fill="none" stroke="url(#specLine)" stroke-width="2.5"/>
       </svg>`;
       return res.json({
         ok: true,
@@ -1103,15 +1363,21 @@ app.use("/app", express.static(path.join(ROOT_DIR, "packages", "studio-ui")));
 app.use("/ui", express.static(path.join(ROOT_DIR, "packages", "studio-ui")));
 app.use(express.static(path.join(ROOT_DIR, "public"), { index: false }));
 
-app.get("/", (_req, res) => {
+app.get("/landing", (_req, res) => {
   res.sendFile(path.join(ROOT_DIR, "apps", "web", "landing", "index.html"));
 });
 
+app.get("/", (req, res) => {
+  const queryIdx = req.url.indexOf("?");
+  const qs = queryIdx >= 0 ? req.url.slice(queryIdx) : "";
+  res.redirect(302, `/app/${qs}`);
+});
+
 app.get("/{*splat}", (req, res) => {
-  if (req.path.startsWith("/app")) {
-    return res.sendFile(path.join(ROOT_DIR, "packages", "studio-ui", "index.html"));
+  if (req.path.startsWith("/landing")) {
+    return res.sendFile(path.join(ROOT_DIR, "apps", "web", "landing", "index.html"));
   }
-  return res.sendFile(path.join(ROOT_DIR, "apps", "web", "landing", "index.html"));
+  return res.sendFile(path.join(ROOT_DIR, "packages", "studio-ui", "index.html"));
 });
 
 const PORT = Number(process.env.PORT) || 3000;

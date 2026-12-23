@@ -1,3 +1,6 @@
+export type QueueMediaType = "audio" | "video";
+export type QueueItemState = "pending" | "active" | "paused" | "done" | "error";
+
 export interface QueueItem {
   item_id: string;
   index: number;
@@ -6,10 +9,17 @@ export interface QueueItem {
   artist?: string;
   category: string;
   selected: boolean;
-  state: "pending" | "active" | "done" | "error";
+  state: QueueItemState;
   progress: number;
   status_text: string;
   in_history: boolean;
+  media_type?: QueueMediaType;
+  total_bytes?: number;
+  downloaded_bytes?: number;
+  speed_bps?: number;
+  eta_seconds?: number | null;
+  paused?: boolean;
+  stage_label?: string;
   saved_path?: string;
   rel_path?: string;
   folder_path?: string;
@@ -17,6 +27,83 @@ export interface QueueItem {
   composer?: string;
   format?: string;
   error_detail?: string;
+  cover_url?: string;
+}
+
+export interface MediaProfileSpec {
+  mediaType: QueueMediaType;
+  ext: string;
+  formatLabel: string;
+  estimatedBytes: number;
+  targetSpeedBps: number;
+}
+
+export function resolveMediaProfile(downloadMode = "musica", quality = ""): MediaProfileSpec {
+  const mode = String(downloadMode || "musica").toLowerCase();
+  const qUpper = String(quality || "").toUpperCase();
+
+  if (mode === "video" || qUpper.includes("1080P") || qUpper.includes("4K") || qUpper.includes("720P") || qUpper.includes("MP4")) {
+    if (qUpper.includes("4K") || qUpper.includes("2160")) {
+      return {
+        mediaType: "video",
+        ext: "mp4",
+        formatLabel: "MP4 4K UHD",
+        estimatedBytes: Math.round(142 * 1024 * 1024),
+        targetSpeedBps: Math.round(22 * 1024 * 1024),
+      };
+    }
+    if (qUpper.includes("720")) {
+      return {
+        mediaType: "video",
+        ext: "mp4",
+        formatLabel: "MP4 720p HD",
+        estimatedBytes: Math.round(44 * 1024 * 1024),
+        targetSpeedBps: Math.round(11.5 * 1024 * 1024),
+      };
+    }
+    return {
+      mediaType: "video",
+      ext: "mp4",
+      formatLabel: "MP4 1080p Full HD",
+      estimatedBytes: Math.round(78 * 1024 * 1024),
+      targetSpeedBps: Math.round(15.2 * 1024 * 1024),
+    };
+  }
+
+  if (qUpper.includes("FLAC")) {
+    return {
+      mediaType: "audio",
+      ext: "flac",
+      formatLabel: "FLAC Lossless",
+      estimatedBytes: Math.round(32 * 1024 * 1024),
+      targetSpeedBps: Math.round(7.4 * 1024 * 1024),
+    };
+  }
+  if (qUpper.includes("M4A") || qUpper.includes("AAC")) {
+    return {
+      mediaType: "audio",
+      ext: "m4a",
+      formatLabel: "M4A AAC 256 kbps",
+      estimatedBytes: Math.round(8.4 * 1024 * 1024),
+      targetSpeedBps: Math.round(3.1 * 1024 * 1024),
+    };
+  }
+  if (qUpper.includes("OPUS")) {
+    return {
+      mediaType: "audio",
+      ext: "opus",
+      formatLabel: "OPUS 160 kbps",
+      estimatedBytes: Math.round(5.6 * 1024 * 1024),
+      targetSpeedBps: Math.round(2.6 * 1024 * 1024),
+    };
+  }
+  return {
+    mediaType: "audio",
+    ext: "mp3",
+    formatLabel: "MP3 320 kbps",
+    estimatedBytes: Math.round(9.8 * 1024 * 1024),
+    targetSpeedBps: Math.round(3.4 * 1024 * 1024),
+  };
 }
 
 export interface LibraryTrack {
@@ -145,7 +232,8 @@ export function buildTargetRelativePath(
 
 export function parseOmniboxQuery(
   rawInput: string,
-  existingLibrary: LibraryTrack[] = []
+  existingLibrary: LibraryTrack[] = [],
+  options: { downloadMode?: string; quality?: string } = {}
 ): {
   header_title: string;
   header_subtitle: string;
@@ -154,6 +242,7 @@ export function parseOmniboxQuery(
   const trimmed = (rawInput || "").trim();
   const isUrl = /^https?:\/\//i.test(trimmed);
   const isPlaylist = isUrl && /[?&]list=/i.test(trimmed);
+  const profile = resolveMediaProfile(options.downloadMode || "musica", options.quality || "");
 
   let artist = "Arctic Monkeys";
   let title = "Do I Wanna Know? (Official Master)";
@@ -182,14 +271,20 @@ export function parseOmniboxQuery(
         { uploader: artist, title: `${title} — Faixa 02 (Acoustic Version)`, category: "Playlist" },
         { uploader: artist, title: `${title} — Faixa 03 (Remaster)`, category: "Playlist" },
       ]
-    : [{ uploader: artist, title, category: isUrl ? "Vídeo Único" : "Singles" }];
+    : [{ uploader: artist, title, category: profile.mediaType === "video" || isUrl ? "Vídeo Único" : "Singles" }];
 
   const items: QueueItem[] = baseCandidates.map((c, idx) => {
-    const inHist = existingLibrary.some(
+    const matchedTrack = existingLibrary.find(
       (t) =>
         t.artist.toLowerCase() === c.uploader.toLowerCase() &&
         t.title.toLowerCase() === c.title.toLowerCase()
     );
+    const inHist = Boolean(matchedTrack);
+    const coverUrl =
+      matchedTrack?.cover_url ||
+      generateSvgCoverDataUri(c.title.toUpperCase(), `${c.uploader.toUpperCase()} • 1:1`, "#0D4E5E");
+    const sizeScale = 0.88 + ((idx * 17) % 5) * 0.08;
+    const totalBytes = Math.round(profile.estimatedBytes * sizeScale);
     return {
       item_id: `q_${Date.now()}_${idx + 1}`,
       index: idx + 1,
@@ -200,17 +295,25 @@ export function parseOmniboxQuery(
       selected: true,
       state: "pending",
       progress: 0,
-      status_text: inHist ? "Já na biblioteca • pronto" : "Pronto para baixar",
+      status_text: inHist ? "Já na biblioteca · pronto" : "Na fila · pronto",
       in_history: inHist,
-      format: "MP3 320 kbps",
+      media_type: profile.mediaType,
+      total_bytes: totalBytes,
+      downloaded_bytes: 0,
+      speed_bps: 0,
+      eta_seconds: null,
+      paused: false,
+      stage_label: profile.mediaType === "video" ? "Vídeo na fila" : "Áudio na fila",
+      format: profile.formatLabel,
+      cover_url: coverUrl,
     };
   });
 
   return {
     header_title: isPlaylist ? `Playlist: ${artist}` : `${artist} — ${title}`,
     header_subtitle: isPlaylist
-      ? `${items.length} faixas detectadas • Capas 1:1 & Letras .LRC`
-      : "Faixa única detectada • Recorte de capa 1:1 (1000×1000) & EBU R128",
+      ? `${items.length} itens detectados · ${profile.formatLabel} · Capas 1:1 & .LRC`
+      : `${profile.mediaType === "video" ? "Vídeo" : "Faixa"} detectado · ${profile.formatLabel} · Capa 1:1`,
     items,
   };
 }
@@ -241,48 +344,49 @@ export function parseLrcLines(rawLrc: string): Array<[number, string]> {
   return result.sort((a, b) => a[0] - b[0]);
 }
 
-export function generateSvgCoverDataUri(title: string, subtitle: string, _accentHex = "#FAFAFA"): string {
+export function generateSvgCoverDataUri(title: string, subtitle: string, accentHex = "#2FA39A"): string {
   const safeTitle = (title || "CENTRAL STUDIO").slice(0, 24).replace(/[<>&"]/g, "");
   const safeSub = (subtitle || "1000x1000 HI-FI EDITION").slice(0, 34).replace(/[<>&"]/g, "");
-  const monoAccent = "#E4E4E7";
+  const glowAccent = accentHex && /^#[0-9A-Fa-f]{6}$/.test(accentHex) ? accentHex : "#67C4BA";
   const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="600" height="600" viewBox="0 0 600 600">
     <defs>
       <linearGradient id="bg" x1="0%" y1="0%" x2="100%" y2="100%">
-        <stop offset="0%" stop-color="#09090B"/>
-        <stop offset="52%" stop-color="#18181B"/>
-        <stop offset="100%" stop-color="#09090B"/>
+        <stop offset="0%" stop-color="#062321"/>
+        <stop offset="50%" stop-color="#0B3B2E"/>
+        <stop offset="100%" stop-color="#0D4E5E"/>
       </linearGradient>
       <radialGradient id="glow" cx="72%" cy="28%" r="65%">
-        <stop offset="0%" stop-color="${monoAccent}" stop-opacity="0.22"/>
-        <stop offset="55%" stop-color="${monoAccent}" stop-opacity="0.06"/>
-        <stop offset="100%" stop-color="${monoAccent}" stop-opacity="0"/>
+        <stop offset="0%" stop-color="#67C4BA" stop-opacity="0.34"/>
+        <stop offset="55%" stop-color="${glowAccent}" stop-opacity="0.16"/>
+        <stop offset="100%" stop-color="#062321" stop-opacity="0"/>
       </radialGradient>
       <linearGradient id="accentBar" x1="0%" y1="0%" x2="100%" y2="0%">
-        <stop offset="0%" stop-color="#FFFFFF"/>
-        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.20"/>
+        <stop offset="0%" stop-color="#67C4BA"/>
+        <stop offset="55%" stop-color="#2FA39A"/>
+        <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.35"/>
       </linearGradient>
     </defs>
     <rect width="600" height="600" fill="url(#bg)"/>
     <rect width="600" height="600" fill="url(#glow)"/>
     <!-- Swiss Editorial Grid Frame -->
-    <rect x="34" y="34" width="532" height="532" rx="12" fill="none" stroke="rgba(255,255,255,0.12)" stroke-width="1.5"/>
-    <line x1="34" y1="410" x2="566" y2="410" stroke="rgba(255,255,255,0.10)" stroke-width="1"/>
+    <rect x="34" y="34" width="532" height="532" rx="12" fill="none" stroke="rgba(255,255,255,0.14)" stroke-width="1.5"/>
+    <line x1="34" y1="410" x2="566" y2="410" stroke="rgba(255,255,255,0.12)" stroke-width="1"/>
     <!-- Top Archival Metadata Header -->
-    <text x="62" y="76" fill="rgba(255,255,255,0.55)" font-family="monospace" font-weight="600" font-size="15" letter-spacing="3">CS // MASTER ARCHIVE 1:1</text>
-    <circle cx="526" cy="70" r="5" fill="#FFFFFF"/>
+    <text x="62" y="76" fill="rgba(255,255,255,0.68)" font-family="monospace" font-weight="600" font-size="15" letter-spacing="3">CS // MASTER ARCHIVE 1:1</text>
+    <circle cx="526" cy="70" r="5" fill="#67C4BA"/>
     <!-- Architectural Acoustic Wave Sculpture -->
     <g transform="translate(62, 135)">
-      <rect x="0" y="96" width="16" height="64" rx="8" fill="rgba(255,255,255,0.22)"/>
-      <rect x="34" y="58" width="16" height="140" rx="8" fill="#A1A1AA" fill-opacity="0.75"/>
+      <rect x="0" y="96" width="16" height="64" rx="8" fill="rgba(103,196,186,0.36)"/>
+      <rect x="34" y="58" width="16" height="140" rx="8" fill="#67C4BA" fill-opacity="0.82"/>
       <rect x="68" y="24" width="16" height="208" rx="8" fill="#FFFFFF"/>
-      <rect x="102" y="46" width="16" height="164" rx="8" fill="#D4D4D8"/>
-      <rect x="136" y="78" width="16" height="100" rx="8" fill="rgba(255,255,255,0.45)"/>
-      <rect x="170" y="36" width="16" height="184" rx="8" fill="#E4E4E7" fill-opacity="0.88"/>
+      <rect x="102" y="46" width="16" height="164" rx="8" fill="#2FA39A"/>
+      <rect x="136" y="78" width="16" height="100" rx="8" fill="rgba(255,255,255,0.52)"/>
+      <rect x="170" y="36" width="16" height="184" rx="8" fill="#67C4BA" fill-opacity="0.90"/>
       <rect x="204" y="12" width="16" height="232" rx="8" fill="#FFFFFF"/>
-      <rect x="238" y="54" width="16" height="148" rx="8" fill="#A1A1AA" fill-opacity="0.7"/>
-      <rect x="272" y="88" width="16" height="80" rx="8" fill="rgba(255,255,255,0.3)"/>
-      <circle cx="404" cy="126" r="68" fill="none" stroke="#FFFFFF" stroke-opacity="0.32" stroke-width="1.5"/>
-      <circle cx="404" cy="126" r="42" fill="none" stroke="rgba(255,255,255,0.18)" stroke-width="1.5"/>
+      <rect x="238" y="54" width="16" height="148" rx="8" fill="#2FA39A" fill-opacity="0.8"/>
+      <rect x="272" y="88" width="16" height="80" rx="8" fill="rgba(255,255,255,0.38)"/>
+      <circle cx="404" cy="126" r="68" fill="none" stroke="#67C4BA" stroke-opacity="0.45" stroke-width="1.5"/>
+      <circle cx="404" cy="126" r="42" fill="none" stroke="rgba(255,255,255,0.22)" stroke-width="1.5"/>
       <circle cx="404" cy="126" r="8" fill="#FFFFFF"/>
     </g>
     <!-- Bottom Sleeve Typography -->
@@ -353,6 +457,7 @@ export const MOTION_SPRING_PRESETS: Record<string, SpringConfig> = {
   tilt: { damping: 20, stiffness: 200, mass: 0.5, restDelta: 0.01 },
   scrollProgress: { stiffness: 100, damping: 30, mass: 1, restDelta: 0.001 },
   modalEnter: { stiffness: 300, damping: 30, mass: 1, restDelta: 0.01 },
+  navGlider: { stiffness: 620, damping: 48, mass: 0.52, restDelta: 0.08 },
 };
 
 /** Exact Exponential Out easing curve specified for Lenis smooth scroll */
@@ -427,6 +532,66 @@ export function computeTiltAngles(
   };
 }
 
+export interface CoverTiltResult {
+  rotateX: number;
+  rotateY: number;
+  scale: number;
+  glareX: number;
+  glareY: number;
+  glareOpacity: number;
+  depthZ: number;
+}
+
+/**
+ * Pure 3D perspective album cover tilt calculator with clamped pointer normalization,
+ * depth lift, and specular sheen coordinates.
+ */
+export function computeCoverTiltTransform(
+  clientX: number,
+  clientY: number,
+  rect: SphereHoverRect,
+  options: { maxDeg?: number; hoverScale?: number; depthZ?: number } = {}
+): CoverTiltResult {
+  if (!rect || rect.width <= 0 || rect.height <= 0) {
+    return { rotateX: 0, rotateY: 0, scale: 1, glareX: 50, glareY: 50, glareOpacity: 0, depthZ: 0 };
+  }
+  const maxDeg = Math.max(2, Math.min(18, options.maxDeg ?? 12));
+  const hoverScale = Math.max(1, Math.min(1.12, options.hoverScale ?? 1.04));
+  const depthZ = Math.max(0, Math.min(32, options.depthZ ?? 18));
+  const angles = computeTiltAngles(clientX, clientY, rect, maxDeg);
+  const radialDistance = Math.min(
+    1,
+    Math.hypot((angles.glareX - 50) / 50, (angles.glareY - 50) / 50)
+  );
+  const glareOpacity = Number((0.18 + radialDistance * 0.24).toFixed(3));
+  return {
+    rotateX: angles.rotateX,
+    rotateY: angles.rotateY,
+    scale: hoverScale,
+    glareX: angles.glareX,
+    glareY: angles.glareY,
+    glareOpacity,
+    depthZ,
+  };
+}
+
+export type ResponsiveBreakpointTier =
+  | "mobile-sm"
+  | "mobile-lg"
+  | "tablet"
+  | "desktop"
+  | "ultrawide";
+
+/** Classifies viewport width against the Master Responsive Design breakpoint matrix */
+export function classifyResponsiveTier(viewportWidth: number): ResponsiveBreakpointTier {
+  const w = Number.isFinite(viewportWidth) ? Math.max(0, viewportWidth) : 375;
+  if (w <= 375) return "mobile-sm";
+  if (w <= 430) return "mobile-lg";
+  if (w <= 1024) return "tablet";
+  if (w <= 1440) return "desktop";
+  return "ultrawide";
+}
+
 /** Determines whether a mobile vertical drag gesture should dismiss a ContentModal sheet */
 export function shouldDismissDragSheet(offsetY: number, velocityY: number): boolean {
   return offsetY > 100 || velocityY > 200;
@@ -444,6 +609,85 @@ export function computeFloatingControlVisibility(metrics: {
   const showFab = y > 500;
   const showBackToTop = sh > vh + 200 && y + vh >= sh - 150;
   return { showFab, showBackToTop };
+}
+
+export interface SmartNavbarInput {
+  scrollY: number;
+  lastScrollY: number;
+  currentlyVisible: boolean;
+  deltaThreshold?: number;
+  hideAfterY?: number;
+  elevateAfterY?: number;
+  pointerY?: number | null;
+  proximityZone?: number;
+  menuOpen?: boolean;
+}
+
+export interface SmartNavbarOutput {
+  visible: boolean;
+  elevated: boolean;
+  nextLastScrollY: number;
+}
+
+/**
+ * Pure Smart Auto-Hiding Navbar state machine:
+ * - Visible & flush (not elevated) at y <= 12
+ * - Ignores micro-jitter smaller than deltaThreshold (iOS bounce protection)
+ * - Hides on downward scroll past hideAfterY unless mobile drawer is open
+ * - Reveals immediately on upward scroll or top-edge mouse proximity with elevation shadow
+ */
+export function computeSmartNavbarState(input: SmartNavbarInput): SmartNavbarOutput {
+  const y = Math.max(0, Number(input.scrollY) || 0);
+  const prevY = Math.max(0, Number(input.lastScrollY) || 0);
+  const threshold = Math.max(1, input.deltaThreshold ?? 8);
+  const hideAfterY = Math.max(40, input.hideAfterY ?? 96);
+  const elevateAfterY = Math.max(4, input.elevateAfterY ?? 18);
+  const proximityZone = Math.max(0, input.proximityZone ?? 80);
+  const elevated = y > elevateAfterY;
+
+  if (input.menuOpen || y <= 12) {
+    return { visible: true, elevated, nextLastScrollY: y };
+  }
+
+  if (input.pointerY != null && input.pointerY >= 0 && input.pointerY <= proximityZone) {
+    return { visible: true, elevated, nextLastScrollY: y };
+  }
+
+  const delta = y - prevY;
+  if (Math.abs(delta) < threshold) {
+    return { visible: input.currentlyVisible, elevated, nextLastScrollY: prevY };
+  }
+
+  if (delta > 0 && y > hideAfterY) {
+    return { visible: false, elevated, nextLastScrollY: y };
+  }
+
+  if (delta < 0) {
+    return { visible: true, elevated, nextLastScrollY: y };
+  }
+
+  return { visible: input.currentlyVisible, elevated, nextLastScrollY: y };
+}
+
+/**
+ * Returns the exact Cinema-style progressive lateral margin (in px) and max rail width (2560px)
+ * matching px-3 sm:px-4 md:px-5 lg:px-6 xl:px-7 2xl:px-8 3xl:px-10.
+ */
+export function resolveCinemaContainerPadding(viewportWidth: number): {
+  paddingPx: number;
+  maxWidthPx: number;
+  breakpoint: "base" | "sm" | "md" | "lg" | "xl" | "2xl" | "3xl" | "4xl";
+} {
+  const w = Number.isFinite(viewportWidth) ? Math.max(0, viewportWidth) : 375;
+  const maxWidthPx = 2560;
+  if (w >= 2560) return { paddingPx: 40, maxWidthPx, breakpoint: "4xl" };
+  if (w >= 1920) return { paddingPx: 40, maxWidthPx, breakpoint: "3xl" };
+  if (w >= 1536) return { paddingPx: 32, maxWidthPx, breakpoint: "2xl" };
+  if (w >= 1280) return { paddingPx: 28, maxWidthPx, breakpoint: "xl" };
+  if (w >= 1024) return { paddingPx: 24, maxWidthPx, breakpoint: "lg" };
+  if (w >= 768) return { paddingPx: 20, maxWidthPx, breakpoint: "md" };
+  if (w >= 640) return { paddingPx: 16, maxWidthPx, breakpoint: "sm" };
+  return { paddingPx: 12, maxWidthPx, breakpoint: "base" };
 }
 
 export const APP_RELEASE_META = {
@@ -816,4 +1060,382 @@ export function generatePlsPlaylist(
   return `${lines.join("\n")}\n`;
 }
 
+/* ==========================================================================
+   REAL-TIME AUDIO & VIDEO DOWNLOAD QUEUE TELEMETRY & SCHEDULER
+   ========================================================================== */
 
+export function formatTransferSpeed(bytesPerSec: number): string {
+  const bps = Number(bytesPerSec);
+  if (!Number.isFinite(bps) || bps <= 0) return "0 B/s";
+  if (bps < 1024) return `${Math.round(bps)} B/s`;
+  if (bps < 1024 * 1024) {
+    const kbps = bps / 1024;
+    return `${kbps >= 100 ? Math.round(kbps) : kbps.toFixed(1)} KB/s`;
+  }
+  const mbps = bps / (1024 * 1024);
+  return `${mbps >= 100 ? mbps.toFixed(0) : mbps.toFixed(1)} MB/s`;
+}
+
+export function formatByteSize(bytes: number): string {
+  const b = Number(bytes);
+  if (!Number.isFinite(b) || b <= 0) return "0.0 MB";
+  if (b >= 1024 * 1024 * 1024) return `${(b / (1024 * 1024 * 1024)).toFixed(2)} GB`;
+  if (b >= 1024 * 1024) return `${(b / (1024 * 1024)).toFixed(1)} MB`;
+  if (b >= 1024) return `${Math.round(b / 1024)} KB`;
+  return `${Math.round(b)} B`;
+}
+
+export function formatEtaClock(seconds: number | null | undefined): string {
+  if (seconds == null || !Number.isFinite(seconds) || seconds < 0) return "--:--";
+  const rounded = Math.ceil(seconds);
+  const mins = Math.floor(rounded / 60);
+  const secs = rounded % 60;
+  return `${String(mins).padStart(2, "0")}:${String(secs).padStart(2, "0")}`;
+}
+
+export function estimateQueueEtaSeconds(remainingBytes: number, speedBps: number): number | null {
+  if (!Number.isFinite(remainingBytes) || remainingBytes <= 0) return 0;
+  if (!Number.isFinite(speedBps) || speedBps <= 0) return null;
+  return Math.max(1, Math.ceil(remainingBytes / speedBps));
+}
+
+export interface QueueMetricsSummary {
+  progress: number;
+  speedBps: number;
+  speedLabel: string;
+  etaSeconds: number | null;
+  etaLabel: string;
+  downloadedBytes: number;
+  totalBytes: number;
+  activeCount: number;
+  pausedCount: number;
+  pendingCount: number;
+  doneCount: number;
+  errorCount: number;
+  audioCount: number;
+  videoCount: number;
+  isPaused: boolean;
+}
+
+export function summarizeQueueMetrics(items: QueueItem[], globalPaused = false): QueueMetricsSummary {
+  const list = Array.isArray(items) ? items : [];
+  let downloadedBytes = 0;
+  let totalBytes = 0;
+  let speedBps = 0;
+  let activeCount = 0;
+  let pausedCount = 0;
+  let pendingCount = 0;
+  let doneCount = 0;
+  let errorCount = 0;
+  let audioCount = 0;
+  let videoCount = 0;
+
+  for (const it of list) {
+    const mediaType: QueueMediaType =
+      it.media_type === "video" ||
+      String(it.format || "").toUpperCase().includes("MP4") ||
+      it.category === "Vídeo Único"
+        ? "video"
+        : "audio";
+    if (mediaType === "video") videoCount += 1;
+    else audioCount += 1;
+
+    if (it.state === "done") doneCount += 1;
+    else if (it.state === "error") errorCount += 1;
+    else if (it.state === "paused" || (it.state === "active" && (globalPaused || it.paused))) pausedCount += 1;
+    else if (it.state === "active") activeCount += 1;
+    else pendingCount += 1;
+
+    if (it.selected || it.state === "done" || it.state === "active" || it.state === "paused") {
+      const estTotal = Math.max(1, Number(it.total_bytes) || (mediaType === "video" ? 78 * 1024 * 1024 : 9.8 * 1024 * 1024));
+      const dl = it.state === "done"
+        ? estTotal
+        : Math.min(estTotal, Math.max(0, Number(it.downloaded_bytes) || Math.round(estTotal * (Number(it.progress) || 0))));
+      totalBytes += estTotal;
+      downloadedBytes += dl;
+    }
+
+    if (!globalPaused && it.state === "active" && !it.paused) {
+      speedBps += Math.max(0, Number(it.speed_bps) || 0);
+    }
+  }
+
+  const progress = totalBytes > 0 ? Math.min(1, Math.max(0, downloadedBytes / totalBytes)) : 0;
+  const remainingBytes = Math.max(0, totalBytes - downloadedBytes);
+  const etaSeconds = globalPaused ? null : estimateQueueEtaSeconds(remainingBytes, speedBps);
+
+  return {
+    progress,
+    speedBps,
+    speedLabel: globalPaused ? "0 B/s" : formatTransferSpeed(speedBps),
+    etaSeconds,
+    etaLabel: globalPaused ? "Pausado" : formatEtaClock(etaSeconds),
+    downloadedBytes,
+    totalBytes,
+    activeCount,
+    pausedCount,
+    pendingCount,
+    doneCount,
+    errorCount,
+    audioCount,
+    videoCount,
+    isPaused: Boolean(globalPaused),
+  };
+}
+
+export interface QueueStepResult {
+  items: QueueItem[];
+  summary: QueueMetricsSummary;
+  newlyCompletedIds: string[];
+  allFinished: boolean;
+}
+
+export function stepQueueItemsProgress(
+  items: QueueItem[],
+  options: {
+    parallelWorkers?: number;
+    dtSeconds?: number;
+    tickSeed?: number;
+    globalPaused?: boolean;
+    baseSpeedMultiplier?: number;
+  } = {}
+): QueueStepResult {
+  const parallelWorkers = Math.max(1, Math.min(6, Math.round(options.parallelWorkers ?? 2)));
+  const dtSeconds = Math.max(0.05, Math.min(2, Number(options.dtSeconds ?? 0.25)));
+  const tickSeed = Number(options.tickSeed ?? 0);
+  const globalPaused = Boolean(options.globalPaused);
+  const speedMult = Number(options.baseSpeedMultiplier ?? 1);
+  const newlyCompletedIds: string[] = [];
+
+  const nextItems: QueueItem[] = (items || []).map((orig) => ({ ...orig }));
+
+  if (globalPaused) {
+    for (const it of nextItems) {
+      if (it.state === "active" || it.state === "paused") {
+        it.state = "paused";
+        it.speed_bps = 0;
+        it.eta_seconds = null;
+        it.stage_label = "Pausado";
+        it.status_text = `Pausado em ${Math.round((it.progress || 0) * 100)}%`;
+      }
+    }
+    const summary = summarizeQueueMetrics(nextItems, true);
+    return { items: nextItems, summary, newlyCompletedIds, allFinished: false };
+  }
+
+  // Resume globally unpaused items unless individually paused
+  for (const it of nextItems) {
+    if (it.state === "paused" && !it.paused) {
+      it.state = "active";
+    }
+  }
+
+  let runningSlots = nextItems.filter((it) => it.state === "active" && !it.paused).length;
+  for (const it of nextItems) {
+    if (runningSlots >= parallelWorkers) break;
+    if (it.selected && it.state === "pending" && !it.paused) {
+      it.state = "active";
+      runningSlots += 1;
+    }
+  }
+
+  for (let i = 0; i < nextItems.length; i++) {
+    const it = nextItems[i];
+    const isVideo =
+      it.media_type === "video" ||
+      String(it.format || "").toUpperCase().includes("MP4") ||
+      it.category === "Vídeo Único";
+    it.media_type = isVideo ? "video" : "audio";
+    const profile = resolveMediaProfile(isVideo ? "video" : "musica", it.format || "");
+    const totalBytes = Math.max(1024, Number(it.total_bytes) || profile.estimatedBytes);
+    it.total_bytes = totalBytes;
+
+    if (it.paused && (it.state === "active" || it.state === "paused")) {
+      it.state = "paused";
+      it.speed_bps = 0;
+      it.eta_seconds = null;
+      it.stage_label = "Pausado";
+      it.status_text = `Pausado em ${Math.round((it.progress || 0) * 100)}%`;
+      continue;
+    }
+
+    if (it.state !== "active") {
+      if (it.state === "done") {
+        it.progress = 1;
+        it.downloaded_bytes = totalBytes;
+        it.speed_bps = 0;
+        it.eta_seconds = 0;
+      }
+      continue;
+    }
+
+    const wave = 0.84 + 0.32 * (0.5 + 0.5 * Math.sin(tickSeed * 0.75 + i * 1.4));
+    const instSpeed = Math.max(128 * 1024, Math.round(profile.targetSpeedBps * wave * speedMult));
+    const prevBytes = Math.max(0, Number(it.downloaded_bytes) || Math.round(totalBytes * (Number(it.progress) || 0)));
+    const nextBytes = Math.min(totalBytes, prevBytes + Math.round(instSpeed * dtSeconds));
+    const progress = Math.min(1, nextBytes / totalBytes);
+
+    it.downloaded_bytes = nextBytes;
+    it.progress = progress;
+
+    if (nextBytes >= totalBytes) {
+      it.state = "done";
+      it.progress = 1;
+      it.downloaded_bytes = totalBytes;
+      it.speed_bps = 0;
+      it.eta_seconds = 0;
+      it.paused = false;
+      it.stage_label = "Concluído";
+      it.status_text = "Concluído";
+      newlyCompletedIds.push(it.item_id);
+    } else {
+      it.speed_bps = instSpeed;
+      it.eta_seconds = estimateQueueEtaSeconds(totalBytes - nextBytes, instSpeed);
+      if (progress < 0.72) {
+        it.stage_label = isVideo ? "Baixando vídeo + áudio" : "Baixando áudio";
+      } else if (progress < 0.91) {
+        it.stage_label = isVideo ? "Muxing MP4 H.264" : "Normalizando -14 LUFS";
+      } else {
+        it.stage_label = "Capa 1:1 & tags";
+      }
+      it.status_text = `${it.stage_label} · ${formatTransferSpeed(instSpeed)}`;
+    }
+  }
+
+  // Promote waiting items if a slot freed up on completion
+  let activeNow = nextItems.filter((it) => it.state === "active" && !it.paused).length;
+  for (const it of nextItems) {
+    if (activeNow >= parallelWorkers) break;
+    if (it.selected && it.state === "pending" && !it.paused) {
+      it.state = "active";
+      it.stage_label = it.media_type === "video" ? "Iniciando vídeo" : "Iniciando áudio";
+      it.status_text = it.stage_label;
+      activeNow += 1;
+    }
+  }
+
+  const remainingSelected = nextItems.some(
+    (it) => it.selected && (it.state === "pending" || it.state === "active" || it.state === "paused")
+  );
+  const summary = summarizeQueueMetrics(nextItems, false);
+  return {
+    items: nextItems,
+    summary,
+    newlyCompletedIds,
+    allFinished: !remainingSelected,
+  };
+}
+
+export const STUDIO_VIEW_ORDER = ["home", "library", "playlists", "manager", "settings"] as const;
+
+export type ViewTransitionDirection = "forward" | "backward" | "none";
+
+/** Computes deterministic horizontal transition direction across primary studio views */
+export function computeViewTransitionDirection(
+  prevView: string | null | undefined,
+  nextView: string | null | undefined,
+  order: readonly string[] = STUDIO_VIEW_ORDER
+): ViewTransitionDirection {
+  if (!prevView || !nextView || prevView === nextView) return "none";
+  const prevIdx = order.indexOf(prevView);
+  const nextIdx = order.indexOf(nextView);
+  if (prevIdx < 0 || nextIdx < 0) return "none";
+  if (nextIdx > prevIdx) return "forward";
+  if (nextIdx < prevIdx) return "backward";
+  return "none";
+}
+
+export interface NavGliderTarget {
+  x: number;
+  width: number;
+  height: number;
+}
+
+/** Computes GPU translate3d offset & capsule width for sliding active nav glider */
+export function computeNavGliderTarget(
+  itemRect: { left: number; width: number; height?: number } | null | undefined,
+  containerRect: { left: number; width: number } | null | undefined
+): NavGliderTarget | null {
+  if (!itemRect || !containerRect) return null;
+  if (!(itemRect.width > 0) || !(containerRect.width > 0)) return null;
+  const x = Math.max(0, Number((itemRect.left - containerRect.left).toFixed(2)));
+  const width = Math.max(0, Number(Math.min(itemRect.width, containerRect.width - x).toFixed(2)));
+  const height = itemRect.height && itemRect.height > 0 ? Number(itemRect.height.toFixed(2)) : 0;
+  return { x, width, height };
+}
+
+export interface CapsuleGliderBounds {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}
+
+/**
+ * Computes exact 2D (x, y, width, height) spring glider bounds relative to a
+ * container element, supporting both single-row segmented controls and wrapping
+ * multi-row pill strips on narrow mobile screens.
+ */
+export function computeCapsuleGliderBounds(
+  itemBox: { offsetLeft: number; offsetTop: number; offsetWidth: number; offsetHeight: number } | null | undefined,
+  containerBox?: { clientLeft?: number; clientTop?: number } | null | undefined
+): CapsuleGliderBounds | null {
+  if (!itemBox || !(itemBox.offsetWidth > 0) || !(itemBox.offsetHeight > 0)) return null;
+  const borderLeft = containerBox?.clientLeft ?? 0;
+  const borderTop = containerBox?.clientTop ?? 0;
+  return {
+    x: Number(Math.max(0, itemBox.offsetLeft - borderLeft).toFixed(2)),
+    y: Number(Math.max(0, itemBox.offsetTop - borderTop).toFixed(2)),
+    width: Number(itemBox.offsetWidth.toFixed(2)),
+    height: Number(itemBox.offsetHeight.toFixed(2)),
+  };
+}
+
+/**
+ * Computes bounded stagger delays (in seconds) so large grids never create a
+ * sluggish animation tail while small batches feel crisp and rhythmic.
+ */
+export function computeBoundedStaggerDelays(
+  count: number,
+  options: { maxItems?: number; stepSec?: number; maxTotalSec?: number } = {}
+): number[] {
+  const n = Math.max(0, Math.floor(Number(count) || 0));
+  if (n === 0) return [];
+  const maxItems = Math.max(1, Math.floor(options.maxItems ?? 18));
+  const stepSec = Math.max(0.005, Number(options.stepSec ?? 0.018));
+  const maxTotalSec = Math.max(stepSec, Number(options.maxTotalSec ?? 0.14));
+  const cappedCount = Math.min(n, maxItems);
+  const effectiveStep =
+    cappedCount > 1 ? Math.min(stepSec, maxTotalSec / (cappedCount - 1)) : 0;
+
+  return Array.from({ length: cappedCount }, (_, i) =>
+    Number((i * effectiveStep).toFixed(4))
+  );
+}
+
+export interface GliderVelocityDeform {
+  scaleX: number;
+  scaleY: number;
+}
+
+/**
+ * Computes subtle, clamped GPU squash-and-stretch deformation from glider
+ * spring velocity (px/sec) so active capsules exhibit liquid 120Hz inertia.
+ */
+export function computeGliderVelocityDeform(
+  velocityX: number,
+  maxStretch = 0.045
+): GliderVelocityDeform {
+  const cap = Math.max(0.01, Math.min(0.12, Number(maxStretch) || 0.045));
+  const speed = Math.abs(Number(velocityX) || 0);
+  if (speed < 8) {
+    return { scaleX: 1, scaleY: 1 };
+  }
+  const normalized = Math.min(1, speed / 2200);
+  const eased = 1 - Math.pow(1 - normalized, 2);
+  const stretch = eased * cap;
+  return {
+    scaleX: Number((1 + stretch).toFixed(4)),
+    scaleY: Number((1 - stretch * 0.45).toFixed(4)),
+  };
+}

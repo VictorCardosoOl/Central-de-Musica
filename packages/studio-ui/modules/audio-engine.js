@@ -443,23 +443,25 @@ window.StudioAudioMixin = {
     const maxBarH = baseLineY - 4;
 
     // Subtle acoustic baseline hairline
-    ctx.fillStyle = "rgba(6, 44, 54, 0.08)";
+    ctx.fillStyle = "rgba(8, 28, 27, 0.11)";
     ctx.fillRect(0, baseLineY, cssW, 1);
 
-    // Vertical artistic petrol gradient
+    // Signature Dark Green -> Emerald -> Petrol Blue -> Oceanic Teal -> Turquoise spectrum gradient
     const barGrad = ctx.createLinearGradient(0, baseLineY, 0, 3);
     if (isPlaying) {
-      barGrad.addColorStop(0, "#062C36");
-      barGrad.addColorStop(0.54, "#0D4E5E");
-      barGrad.addColorStop(1, "#4D98A6");
+      barGrad.addColorStop(0, "#0B3B2E");
+      barGrad.addColorStop(0.28, "#115E49");
+      barGrad.addColorStop(0.56, "#0D4E5E");
+      barGrad.addColorStop(0.80, "#197683");
+      barGrad.addColorStop(1, "#2FA39A");
     } else {
-      barGrad.addColorStop(0, "rgba(6, 44, 54, 0.24)");
-      barGrad.addColorStop(1, "rgba(77, 152, 166, 0.28)");
+      barGrad.addColorStop(0, "rgba(8, 28, 27, 0.24)");
+      barGrad.addColorStop(1, "rgba(61, 82, 82, 0.28)");
     }
 
     const reflectGrad = ctx.createLinearGradient(0, baseLineY + 1, 0, cssH);
-    reflectGrad.addColorStop(0, isPlaying ? "rgba(13, 78, 94, 0.16)" : "rgba(6, 44, 54, 0.05)");
-    reflectGrad.addColorStop(1, "rgba(77, 152, 166, 0)");
+    reflectGrad.addColorStop(0, isPlaying ? "rgba(47, 163, 154, 0.24)" : "rgba(8, 28, 27, 0.05)");
+    reflectGrad.addColorStop(1, "rgba(103, 196, 186, 0)");
 
     for (let i = 0; i < count; i++) {
       const level = Math.max(0.06, Math.min(1, bars[i] || 0.06));
@@ -467,9 +469,8 @@ window.StudioAudioMixin = {
       const barH = Math.max(2.5, level * maxBarH);
       const x = i * (barW + gap);
       const y = baseLineY - barH;
-      const radius = Math.min(barW / 2, barH / 2, 2.5);
+      const radius = Math.min(barW / 2, barH / 2, 2);
 
-      // Primary rounded capsule bar
       ctx.fillStyle = barGrad;
       ctx.beginPath();
       if (typeof ctx.roundRect === "function") {
@@ -479,15 +480,13 @@ window.StudioAudioMixin = {
       }
       ctx.fill();
 
-      // Delicate mirrored shimmer below baseline
       const reflH = Math.min(5, Math.max(1.5, barH * 0.22));
       ctx.fillStyle = reflectGrad;
       ctx.fillRect(x, baseLineY + 1, barW, reflH);
 
-      // Luminous floating peak cap when actively playing
       if (isPlaying && peak > 0.16) {
         const peakY = Math.max(2, baseLineY - peak * maxBarH - 2);
-        ctx.fillStyle = "rgba(46, 128, 145, 0.85)";
+        ctx.fillStyle = "rgba(8, 28, 27, 0.80)";
         ctx.beginPath();
         if (typeof ctx.roundRect === "function") {
           ctx.roundRect(x, peakY, barW, 1.8, 1);
@@ -655,7 +654,11 @@ window.StudioAudioMixin = {
     if (this.dockLyricsOpen) {
       this.toggleDockEq(false);
     }
-    pop.classList.toggle("hidden", !this.dockLyricsOpen);
+    if (window.StudioMotion && typeof window.StudioMotion.togglePopover === "function") {
+      window.StudioMotion.togglePopover(pop, this.dockLyricsOpen);
+    } else {
+      pop.classList.toggle("hidden", !this.dockLyricsOpen);
+    }
   },
 
   toggleDockEq(forceState = null) {
@@ -666,7 +669,11 @@ window.StudioAudioMixin = {
     if (this.dockEqOpen) {
       this.toggleDockLyrics(false);
     }
-    pop.classList.toggle("hidden", !this.dockEqOpen);
+    if (window.StudioMotion && typeof window.StudioMotion.togglePopover === "function") {
+      window.StudioMotion.togglePopover(pop, this.dockEqOpen);
+    } else {
+      pop.classList.toggle("hidden", !this.dockEqOpen);
+    }
     if (eqTrigger) {
       eqTrigger.classList.toggle("is-active", this.dockEqOpen);
       eqTrigger.setAttribute("aria-expanded", String(this.dockEqOpen));
@@ -698,6 +705,13 @@ window.StudioAudioMixin = {
     document.querySelectorAll(".eq-preset-pill").forEach((btn) => {
       btn.classList.toggle("active", btn.dataset.preset === presetKey);
     });
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(
+        document.querySelector(".eq-preset-pills"),
+        ".eq-preset-pill",
+        false
+      );
+    }
     this.setEqBand("low", p.low);
     this.setEqBand("mid", p.mid);
     this.setEqBand("air", p.air);

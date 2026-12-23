@@ -112,8 +112,9 @@ const App = {
 
     const scheduleNextPoll = () => {
       if (this._pollTimer) clearTimeout(this._pollTimer);
+      const isDownloading = !!(this.state && this.state.is_processing && !this.state.is_paused);
       const isBusy = !!(this.state && (this.state.is_processing || this.state.is_analyzing));
-      const delayMs = isBusy ? 650 : 2200;
+      const delayMs = isDownloading ? 260 : isBusy ? 800 : 2200;
       this._pollTimer = setTimeout(runPollCycle, delayMs);
     };
 
@@ -189,62 +190,9 @@ const App = {
   },
 
   bindCoverTilt3D() {
-    let activeBox = null;
-    let pendingX = 0;
-    let pendingY = 0;
-
-    const updateTiltFrame = () => {
-      this._tiltRafId = null;
-      if (!activeBox) return;
-      const rect = activeBox.getBoundingClientRect();
-      if (!rect.width || !rect.height) return;
-      const normX = Math.max(-0.5, Math.min(0.5, (pendingX - rect.left) / rect.width - 0.5));
-      const normY = Math.max(-0.5, Math.min(0.5, (pendingY - rect.top) / rect.height - 0.5));
-      const rotX = (-normY * 22).toFixed(2);
-      const rotY = (normX * 22).toFixed(2);
-      const glareX = ((normX + 0.5) * 100).toFixed(1);
-      const glareY = ((normY + 0.5) * 100).toFixed(1);
-
-      activeBox.classList.add("is-tilting");
-      activeBox.style.setProperty("--tilt-rx", `${rotX}deg`);
-      activeBox.style.setProperty("--tilt-ry", `${rotY}deg`);
-      activeBox.style.setProperty("--glare-x", `${glareX}%`);
-      activeBox.style.setProperty("--glare-y", `${glareY}%`);
-      activeBox.style.transform = `perspective(1000px) rotateX(${rotX}deg) rotateY(${rotY}deg) scale3d(1.05, 1.05, 1) rotateZ(1deg)`;
-    };
-
-    const resetBoxTilt = (box) => {
-      if (!box) return;
-      box.classList.remove("is-tilting");
-      box.style.setProperty("--tilt-rx", "0deg");
-      box.style.setProperty("--tilt-ry", "0deg");
-      box.style.removeProperty("transform");
-    };
-
-    document.addEventListener(
-      "pointermove",
-      (e) => {
-        if (e.pointerType === "touch") return;
-        const box = e.target.closest(".cover-box");
-        if (!box) {
-          if (activeBox) {
-            resetBoxTilt(activeBox);
-            activeBox = null;
-          }
-          return;
-        }
-        if (activeBox && activeBox !== box) {
-          resetBoxTilt(activeBox);
-        }
-        activeBox = box;
-        pendingX = e.clientX;
-        pendingY = e.clientY;
-        if (this._tiltRafId === null) {
-          this._tiltRafId = requestAnimationFrame(updateTiltFrame);
-        }
-      },
-      { passive: true }
-    );
+    if (window.StudioMotion && typeof window.StudioMotion.bindCoverTiltEngine === "function") {
+      window.StudioMotion.bindCoverTiltEngine();
+    }
   },
 
   buildSettingsCheckboxes() {
@@ -382,6 +330,21 @@ const App = {
     });
 
     document.addEventListener("keydown", (e) => {
+      const bottomNav = e.target && e.target.closest ? e.target.closest("#studio-bottom-nav") : null;
+      if (bottomNav && (e.key === "ArrowLeft" || e.key === "ArrowRight" || e.key === "Home" || e.key === "End")) {
+        const items = Array.from(bottomNav.querySelectorAll(".mobile-nav-item"));
+        const idx = items.indexOf(e.target.closest(".mobile-nav-item"));
+        if (idx >= 0 && items.length) {
+          e.preventDefault();
+          let nextIdx = idx;
+          if (e.key === "ArrowRight") nextIdx = (idx + 1) % items.length;
+          else if (e.key === "ArrowLeft") nextIdx = (idx - 1 + items.length) % items.length;
+          else if (e.key === "Home") nextIdx = 0;
+          else if (e.key === "End") nextIdx = items.length - 1;
+          items[nextIdx].focus();
+        }
+        return;
+      }
       if (e.key !== "Enter" && e.key !== " ") return;
       const target = e.target.closest('[role="button"][data-action]');
       if (!target) return;
@@ -612,6 +575,12 @@ const App = {
       case "pause-resume-queue": this.pauseResumeQueue(); break;
       case "cancel-queue": this.cancelQueue(); break;
       case "start-queue": this.startQueue(); break;
+      case "toggle-item-pause":
+        if (item) this.toggleItemPause(item.item_id);
+        break;
+      case "toggle-item-media-type":
+        if (item) this.toggleItemMediaType(item.item_id);
+        break;
       case "close-modals": this.closeModals(); break;
       case "confirm-modal-accept":
         if (typeof this._confirmCallback === "function") {
@@ -677,6 +646,11 @@ const App = {
   async pollSnapshot(initial = false) {
     const snap = await this.api("get_snapshot");
     if (!snap) return;
+    this.applyServerSnapshot(snap, initial);
+  },
+
+  applyServerSnapshot(snap, initial = false) {
+    if (!snap) return;
     this.state = snap;
 
     (snap.toasts || []).forEach((t) => this.showToast(t.message, t.kind));
@@ -684,7 +658,7 @@ const App = {
     document.documentElement.setAttribute("data-theme", "alabaster");
     const metaTheme = document.getElementById("meta-theme-color");
     if (metaTheme) {
-      metaTheme.setAttribute("content", "#F4F3F0");
+      metaTheme.setAttribute("content", "#F4F7F5");
     }
     const libCnt = snap.library_count || 0;
     const navLibCount = document.getElementById("nav-lib-count");
@@ -744,16 +718,37 @@ const App = {
       else if (snap.status.kind === "error") badgeEl.classList.add("is-error");
     }
 
-    document.getElementById("dock-status-text").textContent = snap.status.text || "";
+    const dockStatusEl = document.getElementById("dock-status-text");
+    const qmDock = (snap && snap.queue_metrics) || {};
+    const dockItemsCount = (snap && snap.collection && snap.collection.items ? snap.collection.items.length : 0);
+    const dockDoneCount = qmDock.done_count ?? qmDock.doneCount ?? 0;
+    const dockSpeedLabel = qmDock.speed_label ?? qmDock.speedLabel ?? this.formatSpeedBps(qmDock.speed_bps ?? qmDock.speedBps ?? 0);
+    const dockEtaLabel = qmDock.eta_label ?? qmDock.etaLabel ?? "--:--";
+    if (snap.is_processing && dockItemsCount > 0) {
+      dockStatusEl.textContent = snap.is_paused
+        ? `Fila pausada · ${dockDoneCount}/${dockItemsCount}`
+        : `${Math.min(dockDoneCount + 1, dockItemsCount)}/${dockItemsCount} · ${dockSpeedLabel} · ETA ${dockEtaLabel}`;
+    } else {
+      dockStatusEl.textContent = snap.status.text || "";
+    }
     const pct = Math.round((snap.status.progress || 0) * 100);
     document.getElementById("dock-status-pct").textContent = `${pct}%`;
     const fillEl = document.getElementById("dock-progress-fill");
     fillEl.style.width = `${pct}%`;
     fillEl.classList.toggle("is-done", !snap.is_processing && snap.status.kind === "success" && pct >= 100);
     fillEl.classList.toggle("is-error", !snap.is_processing && snap.status.kind === "error");
+    fillEl.classList.toggle("is-paused", !!snap.is_paused);
+
+    const pendingSelected = snap.collection
+      ? snap.collection.items.filter((i) => i.selected && i.state !== "done").length
+      : 0;
+    const dispatchEl = document.querySelector(".home-queue-dispatch");
+    if (dispatchEl) {
+      dispatchEl.classList.toggle("is-live", !!(snap.is_processing || pendingSelected > 0));
+    }
 
     const dotEl = document.getElementById("stage-dot-pending");
-    if (dotEl) dotEl.classList.toggle("is-pulsing", !!snap.is_processing);
+    if (dotEl) dotEl.classList.toggle("is-pulsing", !!(snap.is_processing && !snap.is_paused));
 
     const btnAnalyze = document.getElementById("btn-analyze");
     btnAnalyze.disabled = snap.is_analyzing || snap.is_processing;
@@ -768,15 +763,12 @@ const App = {
       btnCancel.classList.remove("hidden");
       btnPause.textContent = snap.is_paused ? "Retomar" : "Pausar";
       btnStart.disabled = true;
-      btnStart.textContent = "Processando...";
+      btnStart.textContent = snap.is_paused ? "Pausado" : "Processando...";
     } else {
       btnPause.classList.add("hidden");
       btnCancel.classList.add("hidden");
       btnStart.disabled = false;
       const ext = this.getSelectedExt(snap.settings);
-      const pendingSelected = snap.collection
-        ? snap.collection.items.filter((i) => i.selected && i.state !== "done").length
-        : 0;
       btnStart.textContent = pendingSelected > 0 ? `Baixar ${ext} (${pendingSelected})` : `Baixar ${ext}`;
     }
 
@@ -800,8 +792,133 @@ const App = {
       }
     }
 
+    this.renderQueueTelemetry(snap);
     this.renderCompletionBanner(snap.last_batch_summary);
     this.renderHomeWorkspace(snap);
+  },
+
+  formatSpeedBps(bps) {
+    const val = Math.max(0, Number(bps) || 0);
+    if (val <= 0) return "0 B/s";
+    if (val >= 1024 * 1024) return `${(val / (1024 * 1024)).toFixed(1)} MB/s`;
+    if (val >= 1024) return `${Math.round(val / 1024)} KB/s`;
+    return `${Math.round(val)} B/s`;
+  },
+
+  formatSizeMb(bytes) {
+    const val = Math.max(0, Number(bytes) || 0);
+    return (val / (1024 * 1024)).toFixed(1);
+  },
+
+  formatEtaClock(sec) {
+    if (sec === null || sec === undefined || !Number.isFinite(Number(sec)) || Number(sec) < 0) return "--:--";
+    const total = Math.max(0, Math.round(Number(sec)));
+    const h = Math.floor(total / 3600);
+    const m = Math.floor((total % 3600) / 60);
+    const s = total % 60;
+    if (h > 0) return `${String(h).padStart(2, "0")}:${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+    return `${String(m).padStart(2, "0")}:${String(s).padStart(2, "0")}`;
+  },
+
+  renderQueueTelemetry(snap) {
+    const strip = document.getElementById("queue-telemetry-strip");
+    if (!strip) return;
+    const items = (snap && snap.collection && snap.collection.items) || [];
+    if (!items.length) {
+      strip.classList.add("hidden");
+      return;
+    }
+    strip.classList.remove("hidden");
+
+    const qm = (snap && snap.queue_metrics) || {};
+    const totalItems = items.length;
+    const doneCount = typeof (qm.done_count ?? qm.doneCount) === "number"
+      ? (qm.done_count ?? qm.doneCount)
+      : items.filter((i) => i.state === "done").length;
+    const audioCount = typeof (qm.audio_count ?? qm.audioCount) === "number"
+      ? (qm.audio_count ?? qm.audioCount)
+      : items.filter((i) => i.media_type !== "video").length;
+    const videoCount = typeof (qm.video_count ?? qm.videoCount) === "number"
+      ? (qm.video_count ?? qm.videoCount)
+      : items.filter((i) => i.media_type === "video").length;
+    const rawSpeedBps = qm.speed_bps ?? qm.speedBps;
+    const speedBps = typeof rawSpeedBps === "number"
+      ? rawSpeedBps
+      : items.reduce((acc, it) => acc + (it.state === "active" && !it.paused && !snap.is_paused ? (it.speed_bps || 0) : 0), 0);
+    const rawDownloadedBytes = qm.downloaded_bytes ?? qm.downloadedBytes;
+    const downloadedBytes = typeof rawDownloadedBytes === "number"
+      ? rawDownloadedBytes
+      : items.reduce((acc, it) => acc + (it.downloaded_bytes || 0), 0);
+    const rawTotalBytes = qm.total_bytes ?? qm.totalBytes;
+    const totalBytes = typeof rawTotalBytes === "number"
+      ? rawTotalBytes
+      : items.reduce((acc, it) => acc + (it.total_bytes || 0), 0);
+    const rawOverallProgress = qm.overall_progress ?? qm.progress;
+    const pct = typeof rawOverallProgress === "number"
+      ? Math.round(rawOverallProgress * 100)
+      : Math.round((snap.status && snap.status.progress ? snap.status.progress : 0) * 100);
+    const rawEtaSec = qm.eta_seconds ?? qm.etaSeconds;
+    const rawEtaLabel = qm.eta_label ?? qm.etaLabel;
+    const etaStr = rawEtaLabel || (snap.is_processing && !snap.is_paused ? this.formatEtaClock(rawEtaSec) : "--:--");
+
+    const stageEl = document.getElementById("queue-stage-readout");
+    const mediaEl = document.getElementById("queue-media-breakdown");
+    const speedEl = document.getElementById("queue-speed-readout");
+    const etaEl = document.getElementById("queue-eta-readout");
+    const bytesEl = document.getElementById("queue-bytes-readout");
+    const pctEl = document.getElementById("queue-total-pct");
+    const barEl = document.getElementById("queue-total-progressbar");
+    const fillEl = document.getElementById("queue-total-progress-fill");
+    const pauseBtn = document.getElementById("queue-strip-pause-btn");
+    const cancelBtn = document.getElementById("queue-strip-cancel-btn");
+
+    if (stageEl) {
+      let stageTxt = "PRONTO";
+      let stageCls = "qt-stage-pill";
+      if (snap.is_processing && snap.is_paused) {
+        stageTxt = "PAUSADO";
+        stageCls = "qt-stage-pill is-paused";
+      } else if (snap.is_processing) {
+        stageTxt = `BAIXANDO · ${Math.min(doneCount + 1, totalItems)}/${totalItems}`;
+        stageCls = "qt-stage-pill is-active";
+      } else if (doneCount === totalItems && totalItems > 0) {
+        stageTxt = "CONCLUÍDO";
+        stageCls = "qt-stage-pill is-done";
+      }
+      stageEl.textContent = stageTxt;
+      stageEl.className = stageCls;
+    }
+    if (mediaEl) {
+      mediaEl.textContent = `ÁUDIO ${audioCount} · VÍDEO ${videoCount}`;
+    }
+    if (speedEl) {
+      const rawSpeedLabel = qm.speed_label ?? qm.speedLabel;
+      speedEl.textContent = snap.is_paused ? "0 B/s" : (rawSpeedLabel || this.formatSpeedBps(speedBps));
+      speedEl.classList.toggle("is-paused", !!snap.is_paused);
+    }
+    if (etaEl) {
+      etaEl.textContent = snap.is_paused ? "PAUSADO" : etaStr;
+    }
+    if (bytesEl) {
+      bytesEl.textContent = `${this.formatSizeMb(downloadedBytes)} / ${this.formatSizeMb(totalBytes)} MB`;
+    }
+    if (pctEl) {
+      pctEl.textContent = `${pct}%`;
+    }
+    if (barEl) {
+      barEl.setAttribute("aria-valuenow", String(pct));
+    }
+    if (fillEl) {
+      fillEl.style.width = `${pct}%`;
+      fillEl.classList.toggle("is-paused", !!snap.is_paused);
+    }
+    if (pauseBtn) {
+      pauseBtn.classList.toggle("hidden", !snap.is_processing);
+      pauseBtn.textContent = snap.is_paused ? "Retomar fila" : "Pausar fila";
+    }
+    if (cancelBtn) {
+      cancelBtn.classList.toggle("hidden", !snap.is_processing);
+    }
   },
 
   getSelectedExt(s) {
@@ -863,9 +980,13 @@ const App = {
   },
 
   renderQualityDropdown(mode, selectedVal) {
+    const seg = document.getElementById("sidebar-mode-seg");
     document.querySelectorAll("#sidebar-mode-seg .seg-btn").forEach((b) => {
       b.classList.toggle("active", b.dataset.mode === mode);
     });
+    if (window.StudioMotion && seg) {
+      window.StudioMotion.syncContainerGlider(seg, ".seg-btn", !seg.classList.contains("glider-ready"));
+    }
     const opts = QUALITY_OPTIONS[mode] || QUALITY_OPTIONS.musica;
     const sel = document.getElementById("sidebar-quality-select");
     const shortLabel = (s) =>
@@ -1044,6 +1165,7 @@ const App = {
     const seenIds = new Set();
     const merged = [];
 
+    const colCover = (snap && snap.collection && snap.collection.cover_b64) || "";
     colItems
       .filter((it) => it.state === "done")
       .forEach((it) => {
@@ -1058,6 +1180,7 @@ const App = {
           file_path: it.saved_path || "",
           rel_path: it.rel_path || "",
           folder_path: it.folder_path || "",
+          cover_url: it.cover_url || colCover || "",
           is_instrumental: !!it.is_instrumental,
           composer: it.composer || "",
           format: it.format || "",
@@ -1081,6 +1204,7 @@ const App = {
           file_path: sc.file_path || "",
           rel_path: sc.rel_path || "",
           folder_path: sc.folder_path || "",
+          cover_url: sc.cover_url || "",
           is_instrumental: !!sc.is_instrumental,
           composer: sc.composer || "",
           format: sc.format || "",
@@ -1213,14 +1337,25 @@ const App = {
       cat: this.queueCategory,
       q,
       proc: !!this.state.is_processing,
+      paused: !!this.state.is_paused,
+      colCover: (col && col.cover_b64) || "",
       rows: filtered.map((x) => [
         x.item_id,
         x.selected,
         x.state,
+        !!x.paused,
         Math.round((x.progress || 0) * 100),
+        Math.round(x.speed_bps || 0),
+        Math.round(x.downloaded_bytes || 0),
+        Math.round(x.total_bytes || 0),
+        x.eta_seconds || 0,
+        x.media_type || "",
+        x.format || "",
+        x.stage_label || "",
         x.status_text,
         x.in_history,
         x.rel_path,
+        x.cover_url || "",
         x.error_detail,
         x.is_instrumental,
       ]),
@@ -1237,9 +1372,11 @@ const App = {
         this.queueStage === "completed"
           ? "Nenhum download concluído nesta sessão ainda. Inicie o download na aba Em andamento."
           : "Nenhum item pendente para baixar neste filtro. Veja a aba Concluídos ou limpe o filtro.";
-      container.innerHTML = `<p class="muted-sm" style="text-align:center;padding:34px 12px;">${emptyMsg}</p>`;
+      container.innerHTML = `<p class="muted-sm queue-empty-msg">${emptyMsg}</p>`;
       return;
     }
+
+    const colFallbackCover = (col && col.cover_b64) || "";
 
     if (this.queueStage === "completed") {
       container.innerHTML = filtered
@@ -1251,6 +1388,13 @@ const App = {
             title: it.title || "",
             artist: it.artist || "",
           }, "queue");
+          const coverSrc = it.cover_url || colFallbackCover || "";
+          const coverInner = coverSrc
+            ? `<img src="${this.esc(coverSrc)}" alt="Capa de ${this.esc(it.title)}" width="48" height="48" loading="lazy" decoding="async" />`
+            : `<span class="q-art-fallback" aria-hidden="true">${ICONS.music}</span>`;
+          const coverActionAttrs = it.file_path
+            ? `role="button" tabindex="0" data-action="play-track" data-ref="${refId}" aria-label="Ouvir ${this.esc(it.title)}"`
+            : `aria-hidden="true"`;
           const instBadge = it.is_instrumental ? `<span class="q-badge inst">Instrumental</span>` : "";
           const fmtBadge = it.format ? `<span class="q-badge">${this.esc(it.format)}</span>` : "";
           const actionBtns = [];
@@ -1269,6 +1413,12 @@ const App = {
           return `
           <div class="queue-row is-done">
             <div class="queue-row-top">
+              <div class="q-cover-stage" ${coverActionAttrs}>
+                <div class="q-art" data-cover-tilt="14">
+                  ${coverInner}
+                  <div class="q-art-overlay" aria-hidden="true">${ICONS.play}</div>
+                </div>
+              </div>
               <span class="q-done-icon" aria-hidden="true">${ICONS.check}</span>
               <span class="q-badge done">Concluído</span>
               ${instBadge}
@@ -1293,12 +1443,47 @@ const App = {
         const refId = this.registerItemRef({ item_id: it.item_id }, "queue");
         const isError = it.state === "error";
         const isActive = it.state === "active";
-        const badgeCls = isError ? "q-badge error" : it.in_history ? "q-badge done" : "q-badge";
-        const badgeTxt = isError ? "Erro" : it.in_history ? "Na Biblioteca" : it.category;
+        const isRowPaused = !isError && (it.state === "paused" || !!it.paused || (!!this.state.is_paused && isActive));
+        const isVideo = it.media_type === "video" || it.category === "Vídeo Único" || it.category === "Vídeos";
+        const mediaLabel = isVideo ? "VÍDEO" : "ÁUDIO";
+        const formatTag = it.format || (isVideo ? "MP4 1080p" : "MP3 320");
+        const badgeCls = isError ? "q-badge error" : isRowPaused ? "q-badge paused" : it.in_history ? "q-badge done" : "q-badge";
+        const badgeTxt = isError ? "Erro" : isRowPaused ? "Pausado" : it.in_history ? "Na Biblioteca" : (it.stage_label || it.category);
         const pct = Math.round((it.progress || 0) * 100);
-        const rowCls = isError ? "queue-row is-error" : "queue-row";
-        const fillCls = isError ? "q-bar-fill error" : "q-bar-fill";
+        const rowCls = isError ? "queue-row is-error" : isRowPaused ? "queue-row is-paused" : isActive ? "queue-row is-active" : "queue-row";
+        const fillCls = isError ? "q-bar-fill error" : isRowPaused ? "q-bar-fill is-paused" : "q-bar-fill";
         const barW = isError ? 100 : pct;
+        const coverSrc = it.cover_url || colFallbackCover || "";
+        const coverInner = coverSrc
+          ? `<img src="${this.esc(coverSrc)}" alt="Capa de ${this.esc(it.title)}" width="48" height="48" loading="lazy" decoding="async" />`
+          : `<span class="q-art-fallback" aria-hidden="true">${ICONS.music}</span>`;
+
+        const totalMb = this.formatSizeMb(it.total_bytes || (isVideo ? 46 * 1024 * 1024 : 9.4 * 1024 * 1024));
+        const doneMb = this.formatSizeMb(it.downloaded_bytes || 0);
+        const speedTxt = isRowPaused
+          ? "0 B/s"
+          : isActive && it.speed_bps > 0
+            ? this.formatSpeedBps(it.speed_bps)
+            : "";
+        const etaTxt = isActive && !isRowPaused && it.eta_seconds > 0
+          ? ` · ETA ${this.formatEtaClock(it.eta_seconds)}`
+          : "";
+        const sublineTxt = isActive || isRowPaused || pct > 0
+          ? `${formatTag} · ${doneMb} / ${totalMb} MB (${pct}%)${etaTxt}`
+          : `${formatTag} · ~${totalMb} MB`;
+        const statusTxt = isError
+          ? "Falhou"
+          : isRowPaused
+            ? `Pausado · ${pct}%`
+            : isActive && speedTxt
+              ? `${speedTxt} · ${pct}%`
+              : (it.status_text || "Pronto");
+
+        const canToggleMedia = !isActive && !this.state.is_processing && !isError;
+        const showPauseBtn = !isError && (isActive || isRowPaused || this.state.is_processing);
+        const pauseBtnHtml = showPauseBtn
+          ? `<button type="button" class="btn btn-xs btn-soft q-pause-btn" data-action="toggle-item-pause" data-ref="${refId}" title="${isRowPaused ? "Retomar este item" : "Pausar este item"}" aria-label="${isRowPaused ? "Retomar" : "Pausar"} ${this.esc(it.title)}">${isRowPaused ? "Retomar" : "Pausar"}</button>`
+          : "";
 
         const errorFooter = isError
           ? `<div class="q-error-footer">
@@ -1308,15 +1493,26 @@ const App = {
           : "";
 
         return `
-        <div class="${rowCls}">
+        <div class="${rowCls}" data-item-id="${this.esc(it.item_id)}">
           <div class="queue-row-top">
-            <input type="checkbox" ${it.selected ? "checked" : ""} ${isActive ? "disabled" : ""} data-queue-check="${refId}" aria-label="Selecionar ${this.esc(it.title)}" />
+            <label class="q-check-wrap" title="Selecionar ${this.esc(it.title)}">
+              <input type="checkbox" class="q-select-chk" ${it.selected ? "checked" : ""} ${isActive ? "disabled" : ""} data-queue-check="${refId}" aria-label="Selecionar ${this.esc(it.title)}" />
+            </label>
+            <div class="q-cover-stage" role="button" tabindex="0" data-action="edit-queue-item" data-ref="${refId}" aria-label="Capa de ${this.esc(it.title)}">
+              <div class="q-art" data-cover-tilt="14">
+                ${coverInner}
+                <div class="q-art-overlay" aria-hidden="true">${ICONS.edit}</div>
+              </div>
+            </div>
+            <button type="button" class="q-badge q-media-toggle ${isVideo ? "is-video" : "is-audio"}" ${canToggleMedia ? "" : "disabled"} data-action="toggle-item-media-type" data-ref="${refId}" title="${canToggleMedia ? "Clique para alternar entre Áudio e Vídeo" : "Formato da mídia"}">${mediaLabel}</button>
             <span class="${badgeCls}">${this.esc(badgeTxt)}</span>
             <div class="q-title-wrap">
               <span class="q-title" role="button" tabindex="0" data-action="edit-queue-item" data-ref="${refId}" title="${this.esc(it.uploader)} — ${this.esc(it.title)}">${String(it.index).padStart(2, "0")}. ${this.esc(it.uploader)} — ${this.esc(it.title)}</span>
+              <span class="q-subpath">${this.esc(sublineTxt)}</span>
             </div>
-            <span class="q-status">${this.esc(isError ? "Falhou" : it.status_text)}</span>
+            <span class="q-status${isActive && !isRowPaused ? " is-live-speed" : isRowPaused ? " is-paused" : ""}">${this.esc(statusTxt)}</span>
             <div class="q-row-actions">
+              ${pauseBtnHtml}
               <button type="button" class="btn btn-xs btn-subtle" data-action="edit-queue-item" data-ref="${refId}" title="Editar Metadados desta faixa" aria-label="Editar metadados de ${this.esc(it.title)}">${ICONS.edit}</button>
             </div>
           </div>
@@ -1331,16 +1527,14 @@ const App = {
   animateQueueRowsEntrance(container) {
     if (!container) return;
     const rows = container.querySelectorAll(".queue-row");
-    if (!rows.length) return;
-    requestAnimationFrame(() => {
-      requestAnimationFrame(() => {
-        rows.forEach((row) => row.classList.add("is-visible"));
-      });
-    });
+    rows.forEach((row) => row.classList.add("is-visible"));
   },
 
   async retryQueueItem(itemId) {
     const res = await this.api("retry_queue_item", itemId);
+    if (res && res.snapshot) {
+      this.applyServerSnapshot(res.snapshot);
+    }
     if (res && !res.ok && res.error) {
       this.showToast(res.error, "warning");
     } else {
@@ -1350,6 +1544,9 @@ const App = {
 
   async retryFailedItems() {
     const res = await this.api("retry_failed_items");
+    if (res && res.snapshot) {
+      this.applyServerSnapshot(res.snapshot);
+    }
     if (res && !res.ok && res.error) {
       this.showToast(res.error, "warning");
     } else {
@@ -1423,9 +1620,10 @@ const App = {
     vp.addEventListener(
       "scroll",
       () => {
+        if (window.StudioMotion && window.StudioMotion._initialized) return;
         const y = vp.scrollTop || 0;
         vp.classList.toggle("is-scrolled", y > 12);
-        if (topBtn) topBtn.classList.toggle("hidden", y <= 320);
+        if (topBtn) topBtn.classList.toggle("hidden", y <= 260);
       },
       { passive: true }
     );
@@ -1525,8 +1723,12 @@ const App = {
     const hasSub = Boolean(subLabel);
     if (subSep) subSep.classList.toggle("hidden", !hasSub);
     if (subEl) {
+      const changed = subEl.textContent !== subLabel;
       subEl.textContent = subLabel;
       subEl.classList.toggle("hidden", !hasSub);
+      if (hasSub && changed && window.StudioMotion && typeof window.StudioMotion.animateBreadcrumbSub === "function") {
+        window.StudioMotion.animateBreadcrumbSub(subEl);
+      }
     }
   },
 
@@ -1560,16 +1762,31 @@ const App = {
     const viewOrder = ["home", "library", "playlists", "manager", "settings"];
     const prevIdx = viewOrder.indexOf(prevView);
     const nextIdx = viewOrder.indexOf(viewKey);
-    const dirCls = nextIdx >= 0 && prevIdx >= 0 && nextIdx < prevIdx ? "dir-backward" : "dir-forward";
+    const viewDirection =
+      !prevView || prevView === viewKey
+        ? "none"
+        : nextIdx >= 0 && prevIdx >= 0 && nextIdx < prevIdx
+          ? "backward"
+          : "forward";
+    const dirCls = viewDirection === "backward" ? "dir-backward" : "dir-forward";
 
     const performSwap = () => {
       this.activeView = viewKey;
+      const isChanging = prevView !== viewKey;
       document.querySelectorAll(".view").forEach((v) => {
         const isTarget = v.id === `view-${viewKey}`;
         v.classList.remove("dir-forward", "dir-backward");
-        v.classList.toggle("active", isTarget);
-        if (isTarget && prevView !== viewKey) {
-          v.classList.add(dirCls);
+        if (isTarget) {
+          if (isChanging && !opts.immediate) {
+            v.classList.remove("active");
+            void v.offsetWidth;
+          }
+          v.classList.add("active");
+          if (isChanging && !opts.immediate) {
+            v.classList.add(dirCls);
+          }
+        } else {
+          v.classList.remove("active");
         }
       });
       document.querySelectorAll(".nav-btn, .mobile-nav-item").forEach((b) => {
@@ -1594,7 +1811,13 @@ const App = {
         }
         vp.classList.toggle("is-scrolled", savedY > 12);
         const topBtn = document.getElementById("btn-scroll-top");
-        if (topBtn) topBtn.classList.toggle("hidden", savedY <= 260);
+        if (topBtn) {
+          if (motion && typeof motion.setFloatingButtonVisible === "function") {
+            motion.setFloatingButtonVisible(topBtn, savedY > 260);
+          } else {
+            topBtn.classList.toggle("hidden", savedY <= 260);
+          }
+        }
       }
 
       if (viewKey === "library") this.loadLibrary(true);
@@ -1605,6 +1828,7 @@ const App = {
     if (motion && typeof motion.transitionView === "function") {
       motion.transitionView(performSwap, {
         immediate: Boolean(opts.immediate || prevView === viewKey),
+        direction: viewDirection,
       });
     } else {
       performSwap();
@@ -1666,6 +1890,7 @@ const App = {
 
   toggleDrawer(open, mode = null) {
     const drawerEl = document.getElementById("metadata-drawer");
+    const backdropEl = document.getElementById("drawer-backdrop");
     const wasOpen = drawerEl && drawerEl.classList.contains("open");
     if (open && mode === "queue") {
       this.setDrawerMode("queue");
@@ -1676,14 +1901,15 @@ const App = {
       this.editorDirty = false;
       this.setDrawerMode("queue");
     }
-    drawerEl.classList.toggle("open", open);
-    document.getElementById("drawer-backdrop").classList.toggle("hidden", !open);
-    if (window.StudioMotion) {
+    if (window.StudioMotion && typeof window.StudioMotion.openDrawer === "function") {
       if (open) {
-        window.StudioMotion.pauseMainScroll();
+        window.StudioMotion.openDrawer(drawerEl, backdropEl);
       } else {
-        window.StudioMotion.resumeMainScroll();
+        window.StudioMotion.closeDrawer(drawerEl, backdropEl);
       }
+    } else {
+      if (drawerEl) drawerEl.classList.toggle("open", open);
+      if (backdropEl) backdropEl.classList.toggle("hidden", !open);
     }
     if (window.StudioA11y) {
       if (open && !wasOpen) {
@@ -1715,6 +1941,13 @@ const App = {
   async setDownloadMode(mode) {
     const opts = QUALITY_OPTIONS[mode];
     this.renderQualityDropdown(mode, opts[0]);
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(
+        document.getElementById("sidebar-mode-seg"),
+        ".seg-btn",
+        false
+      );
+    }
     await this.api("update_settings", { download_mode: mode, quality: opts[0] });
   },
 
@@ -1747,7 +1980,7 @@ const App = {
     const sel = document.getElementById("cfg-theme");
     if (sel) sel.value = "alabaster";
     const metaTheme = document.getElementById("meta-theme-color");
-    if (metaTheme) metaTheme.setAttribute("content", "#F4F3F0");
+    if (metaTheme) metaTheme.setAttribute("content", "#F4F7F5");
     await this.api("update_settings", { theme_palette: "alabaster" });
   },
 
@@ -1782,7 +2015,10 @@ const App = {
         <div class="extra-url-row">
           <span class="extra-url-badge">URL #${idx + 2}</span>
           <input
-            type="text"
+            type="url"
+            inputmode="url"
+            enterkeyhint="go"
+            autocomplete="off"
             class="compact-input flex-1 extra-url-input"
             value="${this.esc(val)}"
             data-extra-url-idx="${idx}"
@@ -1861,6 +2097,13 @@ const App = {
       b.classList.toggle("active", isAct);
       b.setAttribute("aria-selected", isAct ? "true" : "false");
     });
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(
+        document.getElementById("queue-cat-tabs"),
+        ".pill-tab",
+        false
+      );
+    }
     this.renderQueue(true);
   },
 
@@ -1906,6 +2149,9 @@ const App = {
       return;
     }
     const res = await this.api("start_queue");
+    if (res && res.snapshot) {
+      this.applyServerSnapshot(res.snapshot);
+    }
     if (res && !res.ok && res.error) {
       this.showToast(res.error, "warning");
     } else {
@@ -1913,8 +2159,41 @@ const App = {
     }
   },
 
-  async pauseResumeQueue() { await this.api("pause_resume_queue"); },
-  async cancelQueue() { await this.api("cancel_queue"); },
+  async pauseResumeQueue() {
+    const res = await this.api("pause_resume_queue");
+    if (res && res.snapshot) {
+      this.applyServerSnapshot(res.snapshot);
+    } else {
+      await this.pollSnapshot(false);
+    }
+  },
+
+  async cancelQueue() {
+    const res = await this.api("cancel_queue");
+    if (res && res.snapshot) {
+      this.applyServerSnapshot(res.snapshot);
+    } else {
+      await this.pollSnapshot(false);
+    }
+  },
+
+  async toggleItemPause(itemId) {
+    const res = await this.api("toggle_item_pause", itemId);
+    if (res && res.snapshot) {
+      this.applyServerSnapshot(res.snapshot);
+    } else {
+      await this.pollSnapshot(false);
+    }
+  },
+
+  async toggleItemMediaType(itemId) {
+    const res = await this.api("toggle_item_media_type", itemId);
+    if (res && res.snapshot) {
+      this.applyServerSnapshot(res.snapshot);
+    } else {
+      await this.pollSnapshot(false);
+    }
+  },
   async pickDownloadFolder() {
     const r = await this.api("pick_download_folder");
     if (r && r.ok) document.getElementById("cfg-folder").value = r.folder;
@@ -2045,6 +2324,13 @@ const App = {
     document.querySelectorAll("#lib-kpi-strip .lib-kpi-chip").forEach((b) => {
       b.classList.toggle("active", b.dataset.filter === filterKey);
     });
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(
+        document.getElementById("lib-filter-pills"),
+        ".pill-tab",
+        false
+      );
+    }
     this.renderLibraryList();
     this.updateBreadcrumb();
   },
@@ -2128,8 +2414,8 @@ const App = {
               : `<span class="artist-initials">${this.esc(initials || "♪")}</span>`;
             const albCnt = g.albums.size;
             return `
-            <article class="artist-card" data-tilt="5" role="button" tabindex="0" data-action="open-artist-detail" data-ref="${refId}" aria-label="Abrir discografia de ${this.esc(g.name)}">
-              <div class="artist-photo-frame">
+            <article class="artist-card" role="button" tabindex="0" data-action="open-artist-detail" data-ref="${refId}" aria-label="Abrir discografia de ${this.esc(g.name)}">
+              <div class="artist-photo-frame" data-cover-tilt="10">
                 ${artHtml}
                 <span class="artist-origin-badge">${this.esc(g.origin)}</span>
               </div>
@@ -2207,7 +2493,7 @@ const App = {
         return `
         <section class="artist-album-group">
           <div class="artist-album-head">
-            <div class="artist-album-art">${albCover ? `<img src="${this.esc(albCover)}" alt="" />` : ICONS.music}</div>
+            <div class="artist-album-art" data-cover-tilt="14">${albCover ? `<img src="${this.esc(albCover)}" alt="" />` : ICONS.music}</div>
             <div>
               <h3>${this.esc(albName)}${albYear ? ` <span class="muted-sm">(${this.esc(albYear)})</span>` : ""}</h3>
               <span class="muted-sm">${albTracks.length} faixa${albTracks.length === 1 ? "" : "s"}</span>
@@ -2222,9 +2508,9 @@ const App = {
       <div class="artist-detail-wrap" style="grid-column:1/-1;">
         <button type="button" class="btn btn-xs btn-subtle artist-back-btn" data-action="back-to-artists">← Todos os Artistas</button>
         <div class="artist-hero-banner">
-          <div class="artist-hero-photo">${heroPhoto ? `<img src="${this.esc(heroPhoto)}" alt="${this.esc(artistName)}" />` : ICONS.music}</div>
+          <div class="artist-hero-photo" data-cover-tilt="10">${heroPhoto ? `<img src="${this.esc(heroPhoto)}" alt="${this.esc(artistName)}" />` : ICONS.music}</div>
           <div class="artist-hero-meta">
-            <span class="editorial-index">${this.esc(first.origin || "ACERVO")} · ARTISTA</span>
+            <span class="artist-hero-kicker">${this.esc(first.origin || "ACERVO")} · ARTISTA</span>
             <h2>${this.esc(artistName)}</h2>
             <p class="muted-sm">${tracks.length} faixa${tracks.length === 1 ? "" : "s"} · ${albumsMap.size} álbu${albumsMap.size === 1 ? "m" : "ns"} catalogados na sua biblioteca</p>
             <div class="hero-actions">
@@ -2236,8 +2522,12 @@ const App = {
         ${albumSectionsHtml}
       </div>`;
 
-    if (window.StudioMotion && typeof window.StudioMotion.animateCardsStagger === "function") {
-      window.StudioMotion.animateCardsStagger(box, ".artist-album-group");
+    if (window.StudioMotion) {
+      window.StudioMotion.animateSubPanelEnter(box.querySelector(".artist-hero-banner"));
+      if (typeof window.StudioMotion.animateCardsStagger === "function") {
+        window.StudioMotion.animateCardsStagger(box, ".artist-album-group");
+      }
+      window.StudioMotion.refreshScene({ skipReveal: true });
     }
   },
 
@@ -2245,7 +2535,16 @@ const App = {
     this.libViewMode = mode === "list" ? "list" : "grid";
     document.getElementById("btn-lib-view-grid").classList.toggle("active", this.libViewMode === "grid");
     document.getElementById("btn-lib-view-list").classList.toggle("active", this.libViewMode === "list");
-    document.getElementById("library-container").classList.toggle("list-mode", this.libViewMode === "list");
+    const box = document.getElementById("library-container");
+    box.classList.toggle("list-mode", this.libViewMode === "list");
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(
+        document.querySelector(".lib-view-switch"),
+        ".pill-tab",
+        false
+      );
+      window.StudioMotion.animateCardsStagger(box, ".lib-card");
+    }
   },
 
   renderLibraryList() {
@@ -2315,11 +2614,11 @@ const App = {
         }
 
         return `
-        <article class="lib-card${isSel ? " is-selected" : ""}" data-tilt="6" data-track-path="${this.esc(t.file_path)}">
+        <article class="lib-card${isSel ? " is-selected" : ""}" data-track-path="${this.esc(t.file_path)}">
           <div class="lib-card-top">
             <div class="lib-art-stage" role="button" tabindex="0" data-action="play-track" data-ref="${refId}" aria-label="Reproduzir ${this.esc(t.title)}">
               <div class="lib-mini-vinyl" aria-hidden="true"></div>
-              <div class="lib-art">${artHtml}</div>
+              <div class="lib-art" data-cover-tilt="14">${artHtml}</div>
             </div>
             <div class="lib-info">
               <div class="lib-eyebrow-row">

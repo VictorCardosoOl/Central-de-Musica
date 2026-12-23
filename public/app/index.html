@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
-  <meta name="theme-color" content="#062C36" id="meta-theme-color" />
+  <meta name="theme-color" content="#F4F7F5" id="meta-theme-color" />
   <meta name="application-name" content="Central Studio" />
   <meta name="mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
@@ -20,19 +20,14 @@
   <link rel="icon" type="image/svg+xml" href="assets/favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
-  <link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,SOFT,WONK,wght@0,9..144,0..100,0..1,300..600;1,9..144,0..100,0..1,300..500&family=IBM+Plex+Mono:wght@400;500&family=Manrope:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700&family=Plus+Jakarta+Sans:ital,wght@0,400;0,500;0,600;0,700;0,800;1,400;1,500;1,600;1,700&display=swap" rel="stylesheet" />
   <link rel="stylesheet" href="styles.css" />
 </head>
 <body>
   <a href="#main-content" class="skip-link">Pular para o conteúdo principal</a>
 
-  <!-- ATMOSFERA ORGÂNICA (FILME GRANULADO 128PX + AQUARELAS BIOLUMINESCENTES + AURA DUPLA) -->
+  <!-- TEXTURA MINERAL SUTIL (PAPEL DE ARQUIVO 128PX) -->
   <div class="studio-grain-bg" id="studio-grain-bg" aria-hidden="true">
-    <div class="studio-volumetric-orb is-top"></div>
-    <div class="studio-volumetric-orb is-bottom"></div>
-    <div class="studio-volumetric-orb is-pearl"></div>
-    <div class="studio-cursor-aura" id="studio-cursor-aura"></div>
-    <div class="studio-cursor-core" id="studio-cursor-core"></div>
     <div class="studio-grain-noise"></div>
   </div>
 
@@ -50,59 +45,68 @@
     <div class="preloader-hairline"></div>
   </div>
 
-  <!-- CORTINA DE TRANSIÇÃO ENTRE VISTAS -->
-  <div class="studio-view-curtain" id="studio-view-curtain" aria-hidden="true">
-    <span class="view-curtain-mark">Central Studio</span>
-  </div>
-
   <div class="app-shell">
     <!-- PALCO PRINCIPAL (CANVAS EDITORIAL BRANCO PURO / PORCELANA — SEM SIDEBAR) -->
     <div class="main-area">
       <!-- BARRA DE PROGRESSO DE LEITURA (MIX-BLEND-DIFFERENCE + SPRING PHYSICS) -->
       <div class="studio-scroll-progress" id="studio-scroll-progress" aria-hidden="true"></div>
 
-      <!-- BARRA SUPERIOR EDITORIAL (ESTILO SAVIOM / IMAGE 9) -->
-      <header class="topbar">
-        <div class="topbar-left">
-          <h1 class="topbar-heading"><button type="button" class="topbar-crumb-btn" id="topbar-title" data-action="breadcrumb-parent">Início &amp; Fila</button></h1>
-          <span class="topbar-breadcrumb-sep hidden" id="topbar-sub-sep" aria-hidden="true">/</span>
-          <span class="topbar-subcrumb hidden" id="topbar-subcrumb"></span>
-        </div>
-        <div class="topbar-right">
-          <button type="button" class="topbar-clip-pill hidden" id="topbar-clip-pill" data-action="toggle-clipboard-watch" title="Monitorar Ctrl+C ativo — clique para pausar">
-            <span class="clip-dot" aria-hidden="true"></span><span>Ctrl+C</span>
-          </button>
-          <button
-            type="button"
-            class="btn btn-xs btn-soft topbar-pwa-btn"
-            id="btn-topbar-pwa-install"
-            data-pwa-install
-            data-pwa-hide-when-installed="true"
-            data-pwa-default-label="Instalar App"
-            data-pwa-prompt-label="Instalar App"
-            data-pwa-ios-label="Instalar no iOS"
-            data-magnetic="0.22"
-            title="Instalar o Central Studio como aplicativo independente"
-          >
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
-            <span data-pwa-label>Instalar App</span>
-          </button>
-          <button type="button" class="cmd-trigger" data-magnetic="0.22" data-action="open-cmd-palette" title="Paleta de Comandos Rápida (Ctrl+K)" aria-label="Abrir paleta de comandos rápida (Ctrl+K)">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
-            <span>Buscar ação ou música...</span>
-            <kbd>Ctrl K</kbd>
-          </button>
-          <button type="button" class="ghost-icon-btn" data-magnetic="0.28" data-action="open-library-folder" title="Abrir Pasta da Biblioteca no Explorer" aria-label="Abrir pasta da biblioteca no Explorer">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
-          </button>
+      <!-- BARRA SUPERIOR EDITORIAL INTELIGENTE (SMART AUTO-HIDING NAVBAR) -->
+      <header class="topbar container-custom" id="studio-topbar">
+        <div class="topbar-inner">
+          <div class="topbar-left">
+            <h1 class="topbar-heading">
+              <button type="button" class="topbar-crumb-btn" data-action="breadcrumb-parent">
+                <svg class="topbar-crumb-icon" viewBox="0 0 24 24" aria-hidden="true">
+                  <line x1="4" y1="10" x2="4" y2="14" stroke-linecap="round"/>
+                  <line x1="8" y1="7" x2="8" y2="17" stroke-linecap="round"/>
+                  <line x1="12" y1="4" x2="12" y2="20" stroke-linecap="round"/>
+                  <line x1="16" y1="7" x2="16" y2="17" stroke-linecap="round"/>
+                  <line x1="20" y1="10" x2="20" y2="14" stroke-linecap="round"/>
+                </svg>
+                <span id="topbar-title">Início &amp; Fila</span>
+              </button>
+            </h1>
+            <span class="topbar-breadcrumb-sep hidden" id="topbar-sub-sep" aria-hidden="true">/</span>
+            <span class="topbar-subcrumb hidden" id="topbar-subcrumb"></span>
+          </div>
+          <div class="topbar-right">
+            <button type="button" class="topbar-clip-pill hidden" id="topbar-clip-pill" data-action="toggle-clipboard-watch" title="Monitorar Ctrl+C ativo — clique para pausar">
+              <span class="clip-dot" aria-hidden="true"></span><span>Ctrl+C</span>
+            </button>
+            <button
+              type="button"
+              class="btn btn-xs btn-soft topbar-pwa-btn"
+              id="btn-topbar-pwa-install"
+              data-pwa-install
+              data-pwa-hide-when-installed="true"
+              data-pwa-default-label="Instalar App"
+              data-pwa-prompt-label="Instalar App"
+              data-pwa-ios-label="Instalar no iOS"
+              data-magnetic="0.22"
+              title="Instalar o Central Studio como aplicativo independente"
+            >
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
+              <span data-pwa-label>Instalar App</span>
+            </button>
+            <button type="button" class="cmd-trigger" data-magnetic="0.22" data-action="open-cmd-palette" title="Paleta de Comandos Rápida (Ctrl+K)" aria-label="Abrir paleta de comandos rápida (Ctrl+K)">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+              <span>Buscar ação ou música...</span>
+              <kbd>Ctrl K</kbd>
+            </button>
+            <button type="button" class="ghost-icon-btn" data-magnetic="0.28" data-action="open-library-folder" title="Abrir Pasta da Biblioteca no Explorer" aria-label="Abrir pasta da biblioteca no Explorer">
+              <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/></svg>
+            </button>
+          </div>
         </div>
       </header>
 
       <!-- CONTAINER DE VISTAS -->
       <main class="views-viewport" id="main-content" tabindex="-1">
         <div class="views-scroll-content">
+        <div class="views-stage container-custom">
         <!-- VISTA 1: INÍCIO & FILA -->
-        <section class="view active" id="view-home">
+        <section class="view active" id="view-home" aria-label="Início e Fila de Downloads">
           <!-- OMNIBOX CÁPSULA SUAVE -->
           <div class="omnibox-wrapper" id="omnibox-wrapper" data-reveal="translate">
             <div class="omnibox-card">
@@ -221,22 +225,17 @@
           <div class="empty-hero" id="home-empty-state">
             <div class="hero-petrol-aura" aria-hidden="true"></div>
 
-            <!-- COLUNA ESQUERDA: TIPOGRAFIA EDITORIAL + ATALHOS DE CURADORIA (CONTRASTE MÁXIMO SOBRE #F4F3F0) -->
+            <!-- COLUNA ESQUERDA: TIPOGRAFIA EDITORIAL + ATALHOS DE CURADORIA (CONTRASTE MÁXIMO SOBRE #F4F7F5) -->
             <div class="saviom-editorial-col">
               <div class="saviom-headline-block">
                 <div class="editorial-kicker-row">
-                  <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
                   <span class="saviom-eyebrow-pill">Arquivo Fonográfico · Hi-Fi Studio</span>
                 </div>
                 <h2 class="saviom-giant-title" data-reveal="clip">Central <em>Studio</em></h2>
                 <p class="saviom-genre-sub" data-reveal="translate" data-reveal-delay="120">Curadoria fonográfica com capas 1:1 em alta definição, letras sincronizadas .LRC e masterização acústica EBU R128.</p>
               </div>
 
-              <div class="saviom-tracklist-section" data-reveal="translate" data-reveal-delay="180">
-                <div class="editorial-section-divider">
-                  <span class="editorial-index">01 — Atalhos &amp; Captura</span>
-                  <span class="editorial-line" aria-hidden="true"></span>
-                </div>
+              <div class="saviom-tracklist-section" aria-label="Atalhos e Captura" data-reveal="translate" data-reveal-delay="180">
                 <div class="bento-quick-grid">
                   <button type="button" class="quick-tile" data-action="paste-omnibox">
                     <span class="saviom-track-idx">01</span>
@@ -294,7 +293,6 @@
               <div class="vellum-frosted-sleeve">
                 <div class="vellum-top-row">
                   <span class="vellum-brand">CS²</span>
-                  <span class="petrol-tri-dots sm" aria-hidden="true"><i></i><i></i><i></i></span>
                 </div>
                 <div class="vellum-specs-box">
                   <span>CURADORIA · HI-FI STUDIO</span>
@@ -315,7 +313,7 @@
                   <div class="vinyl-label"></div>
                   <div class="vinyl-spindle"></div>
                 </div>
-                <div class="cover-box" role="button" tabindex="0" data-action="pick-custom-cover" title="Clique para trocar a capa • Botão direito alterna o recorte 1:1" aria-label="Alterar imagem de capa 1:1">
+                <div class="cover-box" data-cover-tilt="12" role="button" tabindex="0" data-action="pick-custom-cover" title="Clique para trocar a capa • Botão direito alterna o recorte 1:1" aria-label="Alterar imagem de capa 1:1">
                   <img id="preview-cover-img" class="hidden" alt="Capa do álbum 1:1" />
                   <div id="preview-cover-placeholder" class="cover-placeholder">1:1</div>
                   <div class="cover-hover-badge">Trocar Capa</div>
@@ -354,6 +352,41 @@
 
             <!-- CARD DA LISTA (EM ANDAMENTO ou CONCLUÍDOS) -->
             <div class="queue-card">
+              <!-- PAINEL DE TELEMETRIA DA FILA EM TEMPO REAL (VELOCIDADE, ETA, PAUSA E ÁUDIO/VÍDEO) -->
+              <section class="queue-telemetry-strip hidden" id="queue-telemetry-strip" aria-label="Telemetria em tempo real da fila de downloads">
+                <div class="qt-top-row">
+                  <div class="qt-status-cluster">
+                    <span class="qt-stage-pill" id="queue-stage-readout">PRONTO</span>
+                    <span class="qt-media-breakdown" id="queue-media-breakdown">ÁUDIO 0 · VÍDEO 0</span>
+                  </div>
+                  <div class="qt-metrics-cluster">
+                    <span class="qt-metric" title="Velocidade instantânea de transferência">
+                      <span class="qt-metric-lbl">VELOCIDADE</span>
+                      <strong class="qt-metric-val" id="queue-speed-readout">0 B/s</strong>
+                    </span>
+                    <span class="qt-metric" title="Tempo restante estimado">
+                      <span class="qt-metric-lbl">ETA</span>
+                      <strong class="qt-metric-val" id="queue-eta-readout">--:--</strong>
+                    </span>
+                    <span class="qt-metric" title="Volume transferido">
+                      <span class="qt-metric-lbl">TRANSFERIDO</span>
+                      <strong class="qt-metric-val" id="queue-bytes-readout">0.0 / 0.0 MB</strong>
+                    </span>
+                    <span class="qt-metric qt-metric-pct">
+                      <span class="qt-metric-lbl">TOTAL</span>
+                      <strong class="qt-metric-val" id="queue-total-pct">0%</strong>
+                    </span>
+                  </div>
+                  <div class="qt-actions-cluster">
+                    <button type="button" class="btn btn-xs btn-soft hidden" id="queue-strip-pause-btn" data-action="pause-resume-queue">Pausar</button>
+                    <button type="button" class="btn btn-xs btn-danger-soft hidden" id="queue-strip-cancel-btn" data-action="cancel-queue">Cancelar</button>
+                  </div>
+                </div>
+                <div class="qt-progress-track" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" id="queue-total-progressbar">
+                  <div class="qt-progress-fill" id="queue-total-progress-fill" style="width:0%"></div>
+                </div>
+              </section>
+
               <div class="queue-toolbar">
                 <div class="queue-toolbar-left">
                   <input type="search" enterkeyhint="search" id="queue-filter-input" class="compact-input" aria-label="Filtrar faixas na fila" placeholder="Filtrar na lista (Ctrl+F)..." />
@@ -387,12 +420,7 @@
         </section>
 
         <!-- VISTA 2: MINHA BIBLIOTECA (ARCHIVAL EDITORIAL CATALOG) -->
-        <section class="view" id="view-library">
-          <div class="editorial-section-divider view-section-head">
-            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="editorial-index">01 — Índice do Acervo</span>
-            <span class="editorial-line" aria-hidden="true"></span>
-          </div>
+        <section class="view" id="view-library" aria-label="Minha Biblioteca">
           <!-- FAIXA FLUIDA DE MÉTRICAS DO ACERVO -->
           <div class="lib-kpi-strip" id="lib-kpi-strip">
             <button type="button" class="lib-kpi-chip active" data-action="set-lib-filter" data-filter="all">
@@ -506,12 +534,7 @@
         </section>
 
         <!-- VISTA 2A: PLAYLISTS & EXPORTAÇÃO PARA ITUNES / APPLE MUSIC / IPHONE -->
-        <section class="view" id="view-playlists">
-          <div class="editorial-section-divider view-section-head">
-            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="editorial-index">01 — Playlists &amp; iPhone</span>
-            <span class="editorial-line" aria-hidden="true"></span>
-          </div>
+        <section class="view" id="view-playlists" aria-label="Playlists e Exportação">
 
           <div class="pl-workspace-grid">
             <div class="pl-builder-card">
@@ -535,7 +558,7 @@
                 </label>
                 <label class="stg-field pl-search-field">
                   <span>Filtrar faixas</span>
-                  <input type="search" id="pl-search-input" class="compact-input" placeholder="Buscar por título, artista ou álbum..." />
+                  <input type="search" enterkeyhint="search" id="pl-search-input" class="compact-input" placeholder="Buscar por título, artista ou álbum..." />
                 </label>
               </div>
 
@@ -610,12 +633,7 @@
         </section>
 
         <!-- VISTA 2B: CURADORIA DA BIBLIOTECA & MONTADOR DE ÁLBUNS -->
-        <section class="view" id="view-manager">
-          <div class="editorial-section-divider view-section-head">
-            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="editorial-index">01 — Curadoria &amp; Organização</span>
-            <span class="editorial-line" aria-hidden="true"></span>
-          </div>
+        <section class="view" id="view-manager" aria-label="Curadoria e Organização">
           <div class="manager-header-card">
             <div class="mgr-topbar">
               <div class="manager-subtabs" role="tablist" aria-label="Ferramentas de gestão">
@@ -716,7 +734,7 @@
                 </div>
 
                 <div class="builder-meta-top">
-                  <div class="cover-box mgr-builder-cover" role="button" tabindex="0" data-action="pick-builder-cover" title="Escolher capa 1:1" aria-label="Escolher nova capa para o álbum personalizado">
+                  <div class="cover-box mgr-builder-cover" data-cover-tilt="12" role="button" tabindex="0" data-action="pick-builder-cover" title="Escolher capa 1:1" aria-label="Escolher nova capa para o álbum personalizado">
                     <img id="builder-cover-img" class="hidden" alt="Nova Capa do Álbum" />
                     <div id="builder-cover-ph" class="cover-placeholder">
                       <strong>Capa 1:1</strong>
@@ -785,15 +803,9 @@
         </section>
 
         <!-- VISTA 3: AJUSTES & ENGENHARIA DSP -->
-        <section class="view" id="view-settings">
-          <div class="editorial-section-divider view-section-head">
-            <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
-            <span class="editorial-index">01 — Ajustes &amp; Engenharia DSP</span>
-            <span class="editorial-line" aria-hidden="true"></span>
-          </div>
+        <section class="view" id="view-settings" aria-label="Ajustes e Engenharia DSP">
           <div class="settings-grid">
             <div class="panel-card featured-card">
-              <div class="editorial-card-kicker">01 — Interface &amp; Diagnóstico</div>
               <h2>Modo de Linguagem &amp; Integridade</h2>
               <p class="muted-sm">Alterne entre interface simplificada ou parâmetros técnicos de estúdio (ID3v2.4, LUFS e ISRC).</p>
               <div class="form-row">
@@ -803,7 +815,7 @@
                   <option value="Avançado">Modo Avançado (Técnico / DJ)</option>
                 </select>
               </div>
-              <div class="form-row toolbar-actions" style="margin-top:10px;">
+              <div class="form-row toolbar-actions settings-diag-actions">
                 <button type="button" class="btn btn-subtle btn-sm" data-action="open-system-diagnostics">Verificar Saúde do Sistema</button>
                 <button type="button" class="btn btn-soft btn-sm" data-action="export-diagnostics-bundle">Exportar Diagnóstico (.zip)</button>
                 <button type="button" class="btn btn-subtle btn-sm" data-action="check-updates">Verificar Atualizações</button>
@@ -811,7 +823,6 @@
             </div>
 
             <div class="panel-card">
-              <div class="editorial-card-kicker">02 — Biblioteca &amp; Desempenho</div>
               <h2>Pastas &amp; Masterização</h2>
               <div class="form-row">
                 <label for="cfg-folder">Pasta Raiz da Biblioteca</label>
@@ -835,7 +846,6 @@
             </div>
 
             <div class="panel-card span-2">
-              <div class="editorial-card-kicker">03 — Automação &amp; Processamento DSP</div>
               <h2>Fluxo Automático &amp; Normalização Acústica</h2>
               <div class="settings-automation-bar">
                 <label class="toggle-row">
@@ -853,7 +863,6 @@
             </div>
 
             <div class="panel-card span-2 advanced-only">
-              <div class="editorial-card-kicker">04 — Rede &amp; Autenticação</div>
               <h2>Cookies, Proxy &amp; Legendas</h2>
               <div class="two-col-grid">
                 <div class="form-row">
@@ -872,12 +881,12 @@
           </div>
         </section>
 
-        <!-- RODAPÉ EDITORIAL FULL-BLEED COM HORIZONTE GRANULADO AZUL PETRÓLEO -->
+        </div><!-- /.views-stage -->
+
+        <!-- COLOFÃO ARQUITETÔNICO MINIMALISTA -->
         <footer class="editorial-footer" aria-label="Colofão Central Studio">
-          <div class="editorial-footer-horizon" aria-hidden="true"></div>
-          <div class="editorial-footer-inner">
+          <div class="editorial-footer-inner container-custom">
             <div class="editorial-footer-brand">
-              <span class="petrol-tri-dots" aria-hidden="true"><i></i><i></i><i></i></span>
               <strong data-flip-link>Central Studio</strong>
               <span class="editorial-footer-sep" aria-hidden="true">·</span>
               <span>Arquivo Fonográfico &amp; Masterização EBU R128</span>
@@ -908,12 +917,12 @@
       <div class="drawer-body" data-lenis-prevent>
         <div class="drawer-track-tools hidden" id="drawer-track-tools">
           <div class="drawer-cover-row">
-            <div class="cover-box" style="width:78px;height:78px;" role="button" tabindex="0" data-action="drawer-pick-cover" title="Trocar capa 1:1 do arquivo">
+            <div class="cover-box drawer-cover-box" data-cover-tilt="12" role="button" tabindex="0" data-action="drawer-pick-cover" title="Trocar capa 1:1 do arquivo">
               <img id="drawer-cover-img" class="hidden" alt="Capa da faixa" />
-              <div id="drawer-cover-ph" class="cover-placeholder" style="font-size:11px;">1:1</div>
+              <div id="drawer-cover-ph" class="cover-placeholder drawer-cover-ph">1:1</div>
               <div class="cover-hover-badge">Trocar</div>
             </div>
-            <div style="flex:1;min-width:0;">
+            <div class="drawer-cover-meta">
               <div class="muted-sm" id="drawer-cover-info">Capa 1:1</div>
               <div class="drawer-quick-btns">
                 <button type="button" class="btn btn-xs btn-soft" data-action="drawer-autocomplete">Auto-Completar Ficha</button>
@@ -930,7 +939,7 @@
         <div class="form-row"><label for="ed-composer" data-lbl="composer">Compositores (Ex: Alex Turner, Arctic Monkeys)</label><input type="text" id="ed-composer" class="compact-input editor-field" placeholder="Ex: Alex Turner, Arctic Monkeys" /></div>
 
         <div class="two-col-mini">
-          <div class="form-row"><label for="ed-year" data-lbl="year">Lançamento</label><input type="text" inputmode="numeric" id="ed-year" class="compact-input editor-field" /></div>
+          <div class="form-row"><label for="ed-year" data-lbl="year">Lançamento</label><input type="text" inputmode="numeric" pattern="[0-9]*" id="ed-year" class="compact-input editor-field" /></div>
           <div class="form-row"><label for="ed-orig-year" data-lbl="orig_year">Ano Original</label><input type="number" inputmode="numeric" min="1900" max="2100" id="ed-orig-year" class="compact-input editor-field" /></div>
         </div>
         <div class="two-col-mini">
@@ -975,7 +984,7 @@
         </div>
       </div>
       <div class="drawer-footer hidden" id="drawer-track-footer">
-        <label class="check-item" style="font-size:12px;">
+        <label class="check-item drawer-reorg-check">
           <input type="checkbox" id="ed-reorganize-on-save" checked />
           <span>Manter pasta e nome organizados ao salvar</span>
         </label>
@@ -1107,8 +1116,9 @@
     </button>
   </section>
 
-  <!-- NAVEGAÇÃO PRINCIPAL INFERIOR -->
-  <nav class="mobile-bottom-nav" aria-label="Navegação principal inferior">
+  <!-- NAVEGAÇÃO PRINCIPAL EM CÁPSULA FLUTUANTE (120HZ SPRING GLIDER) -->
+  <nav class="mobile-bottom-nav" id="studio-bottom-nav" aria-label="Navegação principal inferior">
+    <span class="nav-active-glider" id="nav-active-glider" aria-hidden="true"></span>
     <button type="button" class="mobile-nav-item active" data-action="switch-view" data-view="home" aria-current="page">
       <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
       <span>Início</span>

@@ -11,8 +11,12 @@ import {
   stepSpringPhysics,
   computeMagneticOffset,
   computeTiltAngles,
+  computeCoverTiltTransform,
+  classifyResponsiveTier,
   shouldDismissDragSheet,
   computeFloatingControlVisibility,
+  computeSmartNavbarState,
+  resolveCinemaContainerPadding,
   APP_RELEASE_META,
   detectClientPlatform,
   getInstallStrategy,
@@ -23,6 +27,19 @@ import {
   buildPlaylistFilename,
   generateM3uPlaylist,
   generatePlsPlaylist,
+  resolveMediaProfile,
+  formatTransferSpeed,
+  formatByteSize,
+  formatEtaClock,
+  summarizeQueueMetrics,
+  stepQueueItemsProgress,
+  STUDIO_VIEW_ORDER,
+  computeViewTransitionDirection,
+  computeNavGliderTarget,
+  computeCapsuleGliderBounds,
+  computeBoundedStaggerDelays,
+  computeGliderVelocityDeform,
+  type QueueItem,
 } from "./studio_core.js";
 
 test("inferOriginFromArtist identifies Brazilian and international artists accurately", () => {
@@ -63,10 +80,12 @@ test("parseOmniboxQuery parses Artist - Track queries and playlists", () => {
   assert.equal(single.items.length, 1);
   assert.equal(single.items[0].uploader, "Daft Punk");
   assert.equal(single.items[0].title, "Digital Love");
+  assert.ok(single.items[0].cover_url?.startsWith("data:image/svg+xml"));
 
   const playlist = parseOmniboxQuery("https://www.youtube.com/watch?v=abc12345&list=PL999", []);
   assert.equal(playlist.items.length, 3);
   assert.equal(playlist.items[0].category, "Playlist");
+  assert.ok(playlist.items.every((item) => Boolean(item.cover_url)));
 });
 
 test("parseLrcLines parses timestamped LRC lines in chronological order", () => {
@@ -136,6 +155,26 @@ test("computeMagneticOffset and computeTiltAngles produce symmetric cursor-drive
   const topRightTilt = computeTiltAngles(300, 100, rect, 8);
   assert.equal(topRightTilt.rotateX, 8);
   assert.equal(topRightTilt.rotateY, 8);
+
+  const coverSquare = { left: 0, top: 0, width: 120, height: 120 };
+  const coverCenter = computeCoverTiltTransform(60, 60, coverSquare, { maxDeg: 12, hoverScale: 1.05 });
+  assert.equal(coverCenter.rotateX, 0);
+  assert.equal(coverCenter.rotateY, 0);
+  assert.equal(coverCenter.scale, 1.05);
+  assert.equal(coverCenter.glareX, 50);
+
+  const coverEdge = computeCoverTiltTransform(120, 0, coverSquare, { maxDeg: 12 });
+  assert.equal(coverEdge.rotateX, 12);
+  assert.equal(coverEdge.rotateY, 12);
+  assert.ok(coverEdge.glareOpacity > coverCenter.glareOpacity);
+
+  assert.equal(classifyResponsiveTier(320), "mobile-sm");
+  assert.equal(classifyResponsiveTier(375), "mobile-sm");
+  assert.equal(classifyResponsiveTier(430), "mobile-lg");
+  assert.equal(classifyResponsiveTier(768), "tablet");
+  assert.equal(classifyResponsiveTier(1024), "tablet");
+  assert.equal(classifyResponsiveTier(1440), "desktop");
+  assert.equal(classifyResponsiveTier(1920), "ultrawide");
 });
 
 test("shouldDismissDragSheet and computeFloatingControlVisibility match Heavy Luxury motion thresholds", () => {
@@ -155,6 +194,49 @@ test("shouldDismissDragSheet and computeFloatingControlVisibility match Heavy Lu
     computeFloatingControlVisibility({ scrollY: 3200, innerHeight: 900, scrollHeight: 4200 }),
     { showFab: true, showBackToTop: true }
   );
+});
+
+test("computeSmartNavbarState enforces scroll thresholds, top lock, proximity reveal, and menu lock", () => {
+  assert.deepEqual(
+    computeSmartNavbarState({ scrollY: 0, lastScrollY: 100, currentlyVisible: false }),
+    { visible: true, elevated: false, nextLastScrollY: 0 }
+  );
+  // Ignore tiny delta < 8px
+  assert.deepEqual(
+    computeSmartNavbarState({ scrollY: 224, lastScrollY: 220, currentlyVisible: true, deltaThreshold: 8 }),
+    { visible: true, elevated: true, nextLastScrollY: 220 }
+  );
+  // Scroll down past hideAfterY hides navbar
+  assert.deepEqual(
+    computeSmartNavbarState({ scrollY: 240, lastScrollY: 180, currentlyVisible: true }),
+    { visible: false, elevated: true, nextLastScrollY: 240 }
+  );
+  // Scroll up shows & elevates navbar
+  assert.deepEqual(
+    computeSmartNavbarState({ scrollY: 210, lastScrollY: 240, currentlyVisible: false }),
+    { visible: true, elevated: true, nextLastScrollY: 210 }
+  );
+  // Mobile menu open locks visibility regardless of downward delta
+  assert.deepEqual(
+    computeSmartNavbarState({ scrollY: 320, lastScrollY: 180, currentlyVisible: true, menuOpen: true }),
+    { visible: true, elevated: true, nextLastScrollY: 320 }
+  );
+  // Top mouse proximity reveals hidden navbar
+  assert.deepEqual(
+    computeSmartNavbarState({ scrollY: 340, lastScrollY: 300, currentlyVisible: false, pointerY: 42 }),
+    { visible: true, elevated: true, nextLastScrollY: 340 }
+  );
+});
+
+test("resolveCinemaContainerPadding matches Cinema progressive lateral rail up to 2560px", () => {
+  assert.deepEqual(resolveCinemaContainerPadding(375), { paddingPx: 12, maxWidthPx: 2560, breakpoint: "base" });
+  assert.deepEqual(resolveCinemaContainerPadding(640), { paddingPx: 16, maxWidthPx: 2560, breakpoint: "sm" });
+  assert.deepEqual(resolveCinemaContainerPadding(768), { paddingPx: 20, maxWidthPx: 2560, breakpoint: "md" });
+  assert.deepEqual(resolveCinemaContainerPadding(1024), { paddingPx: 24, maxWidthPx: 2560, breakpoint: "lg" });
+  assert.deepEqual(resolveCinemaContainerPadding(1440), { paddingPx: 28, maxWidthPx: 2560, breakpoint: "xl" });
+  assert.deepEqual(resolveCinemaContainerPadding(1536), { paddingPx: 32, maxWidthPx: 2560, breakpoint: "2xl" });
+  assert.deepEqual(resolveCinemaContainerPadding(1920), { paddingPx: 40, maxWidthPx: 2560, breakpoint: "3xl" });
+  assert.deepEqual(resolveCinemaContainerPadding(2560), { paddingPx: 40, maxWidthPx: 2560, breakpoint: "4xl" });
 });
 
 test("detectClientPlatform and getInstallStrategy choose correct desktop/PWA flows", () => {
@@ -297,4 +379,180 @@ test("buildPlaylistFilename generates clean ASCII slugged filenames for m3u and 
   assert.equal(buildPlaylistFilename("pls", ""), "central-studio-biblioteca.pls");
 });
 
+test("resolveMediaProfile differentiates audio and video download formats, sizes, and speeds", () => {
+  const mp3 = resolveMediaProfile("musica", "MP3 320 kbps — Máxima Compatibilidade");
+  assert.equal(mp3.mediaType, "audio");
+  assert.equal(mp3.ext, "mp3");
+  assert.ok(mp3.estimatedBytes > 0 && mp3.targetSpeedBps > 0);
 
+  const flac = resolveMediaProfile("musica", "FLAC Lossless");
+  assert.equal(flac.mediaType, "audio");
+  assert.equal(flac.ext, "flac");
+  assert.ok(flac.estimatedBytes > mp3.estimatedBytes);
+
+  const video1080 = resolveMediaProfile("video", "MP4 1080p Full HD");
+  assert.equal(video1080.mediaType, "video");
+  assert.equal(video1080.ext, "mp4");
+  assert.ok(video1080.estimatedBytes > flac.estimatedBytes);
+
+  const video4k = resolveMediaProfile("video", "MP4 4K UHD");
+  assert.equal(video4k.mediaType, "video");
+  assert.ok(video4k.estimatedBytes > video1080.estimatedBytes);
+});
+
+test("formatTransferSpeed, formatByteSize, and formatEtaClock format live telemetry cleanly", () => {
+  assert.equal(formatTransferSpeed(0), "0 B/s");
+  assert.equal(formatTransferSpeed(512), "512 B/s");
+  assert.equal(formatTransferSpeed(512 * 1024), "512 KB/s");
+  assert.equal(formatTransferSpeed(4.5 * 1024 * 1024), "4.5 MB/s");
+
+  assert.equal(formatByteSize(0), "0.0 MB");
+  assert.equal(formatByteSize(5.25 * 1024 * 1024), "5.3 MB");
+  assert.equal(formatByteSize(1.5 * 1024 * 1024 * 1024), "1.50 GB");
+
+  assert.equal(formatEtaClock(null), "--:--");
+  assert.equal(formatEtaClock(0), "00:00");
+  assert.equal(formatEtaClock(75), "01:15");
+});
+
+test("stepQueueItemsProgress steps audio & video queues, preserves exact bytes on pause, and resumes cleanly", () => {
+  const audioParsed = parseOmniboxQuery(
+    "https://www.youtube.com/watch?v=abc12345&list=PL999",
+    [],
+    { downloadMode: "musica", quality: "MP3 320 kbps" }
+  );
+  const videoParsed = parseOmniboxQuery(
+    "https://www.youtube.com/watch?v=vid98765",
+    [],
+    { downloadMode: "video", quality: "MP4 1080p Full HD" }
+  );
+
+  assert.equal(audioParsed.items[0].media_type, "audio");
+  assert.equal(videoParsed.items[0].media_type, "video");
+
+  const combined = [...audioParsed.items.slice(0, 2), ...videoParsed.items];
+
+  // Tick 1: parallelWorkers=2 promotes first 2 items and produces live MB/s + ETA
+  const step1 = stepQueueItemsProgress(combined, {
+    parallelWorkers: 2,
+    dtSeconds: 0.5,
+    tickSeed: 1,
+    globalPaused: false,
+  });
+  assert.equal(step1.summary.activeCount, 2);
+  assert.equal(step1.summary.pendingCount, 1);
+  assert.ok(step1.summary.speedBps > 0);
+  assert.ok(step1.summary.progress > 0 && step1.summary.progress < 1);
+  assert.equal(step1.allFinished, false);
+
+  const bytesAtStep1 = step1.items[0].downloaded_bytes || 0;
+  assert.ok(bytesAtStep1 > 0);
+
+  // Global pause freezes downloaded_bytes, sets speed to 0 B/s, and reports Pausado
+  const paused = stepQueueItemsProgress(step1.items, {
+    parallelWorkers: 2,
+    dtSeconds: 0.5,
+    tickSeed: 2,
+    globalPaused: true,
+  });
+  assert.equal(paused.summary.speedBps, 0);
+  assert.equal(paused.summary.speedLabel, "0 B/s");
+  assert.equal(paused.summary.etaLabel, "Pausado");
+  assert.equal(paused.items[0].state, "paused");
+  assert.equal(paused.items[0].downloaded_bytes, bytesAtStep1);
+
+  // Per-item pause on item 0 while resuming queue keeps item 0 paused and advances items 1 & 2
+  const item0IndividuallyPaused = paused.items.map((it, idx) =>
+    idx === 0 ? { ...it, paused: true } : it
+  );
+  const partialResume = stepQueueItemsProgress(item0IndividuallyPaused, {
+    parallelWorkers: 2,
+    dtSeconds: 0.5,
+    tickSeed: 3,
+    globalPaused: false,
+  });
+  assert.equal(partialResume.items[0].state, "paused");
+  assert.equal(partialResume.items[0].downloaded_bytes, bytesAtStep1);
+  assert.ok((partialResume.items[1].downloaded_bytes || 0) > (paused.items[1].downloaded_bytes || 0));
+
+  // Unpause item 0 and run until all audio & video items complete
+  let current: QueueItem[] = partialResume.items.map((it) => ({ ...it, paused: false }));
+  let finished = false;
+  let allNewlyCompleted: string[] = [];
+  for (let tick = 4; tick < 80 && !finished; tick++) {
+    const res = stepQueueItemsProgress(current, {
+      parallelWorkers: 2,
+      dtSeconds: 1.0,
+      tickSeed: tick,
+      globalPaused: false,
+      baseSpeedMultiplier: 2,
+    });
+    current = res.items;
+    finished = res.allFinished;
+    allNewlyCompleted = allNewlyCompleted.concat(res.newlyCompletedIds);
+  }
+
+  assert.equal(finished, true);
+  assert.equal(allNewlyCompleted.length, 3);
+  assert.ok(current.every((it) => it.state === "done" && it.progress === 1));
+  const finalSummary = summarizeQueueMetrics(current, false);
+  assert.equal(finalSummary.doneCount, 3);
+  assert.equal(finalSummary.audioCount, 2);
+  assert.equal(finalSummary.videoCount, 1);
+  assert.equal(finalSummary.progress, 1);
+});
+
+test("computeViewTransitionDirection and computeNavGliderTarget support 120Hz navigation spring transitions", () => {
+  assert.deepEqual(STUDIO_VIEW_ORDER, ["home", "library", "playlists", "manager", "settings"]);
+  assert.equal(computeViewTransitionDirection("home", "library"), "forward");
+  assert.equal(computeViewTransitionDirection("playlists", "home"), "backward");
+  assert.equal(computeViewTransitionDirection("library", "library"), "none");
+  assert.equal(computeViewTransitionDirection(null, "home"), "none");
+
+  const target = computeNavGliderTarget(
+    { left: 214, width: 108, height: 40 },
+    { left: 100, width: 520 }
+  );
+  assert.deepEqual(target, { x: 114, width: 108, height: 40 });
+  assert.equal(computeNavGliderTarget({ left: 100, width: 0 }, { left: 100, width: 520 }), null);
+
+  let state = { value: 0, velocity: 0, done: false };
+  for (let i = 0; i < 240 && !state.done; i++) {
+    state = stepSpringPhysics(state, 114, MOTION_SPRING_PRESETS.navGlider, 1 / 120);
+  }
+  assert.equal(state.done, true);
+  assert.equal(state.value, 114);
+});
+
+test("computeCapsuleGliderBounds and computeBoundedStaggerDelays enforce smooth wrapping gliders and capped stagger tails", () => {
+  const bounds = computeCapsuleGliderBounds(
+    { offsetLeft: 84, offsetTop: 42, offsetWidth: 96, offsetHeight: 34 },
+    { clientLeft: 1, clientTop: 1 }
+  );
+  assert.deepEqual(bounds, { x: 83, y: 41, width: 96, height: 34 });
+  assert.equal(computeCapsuleGliderBounds({ offsetLeft: 0, offsetTop: 0, offsetWidth: 0, offsetHeight: 34 }), null);
+
+  assert.deepEqual(computeBoundedStaggerDelays(0), []);
+  const small = computeBoundedStaggerDelays(4, { stepSec: 0.02, maxTotalSec: 0.14 });
+  assert.equal(small.length, 4);
+  assert.equal(small[0], 0);
+  assert.equal(small[3], 0.06);
+
+  const large = computeBoundedStaggerDelays(60, { maxItems: 18, stepSec: 0.02, maxTotalSec: 0.14 });
+  assert.equal(large.length, 18);
+  assert.ok(large[large.length - 1] <= 0.1401, "Total stagger must never exceed maxTotalSec cap");
+});
+
+test("computeGliderVelocityDeform returns subtle bounded squash-stretch and settles to identity", () => {
+  const atRest = computeGliderVelocityDeform(0);
+  assert.deepEqual(atRest, { scaleX: 1, scaleY: 1 });
+  assert.deepEqual(computeGliderVelocityDeform(4), { scaleX: 1, scaleY: 1 });
+
+  const mid = computeGliderVelocityDeform(900);
+  assert.ok(mid.scaleX > 1 && mid.scaleX <= 1.045);
+  assert.ok(mid.scaleY < 1 && mid.scaleY >= 0.975);
+
+  const extreme = computeGliderVelocityDeform(-9000, 0.045);
+  assert.equal(extreme.scaleX, 1.045);
+  assert.equal(extreme.scaleY, 0.9798);
+});

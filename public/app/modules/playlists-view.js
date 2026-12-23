@@ -85,6 +85,9 @@ window.StudioPlaylistsMixin = {
           `<button type="button" class="pill-tab${this.plSourceKey === p.key ? " active" : ""}" data-action="pl-select-source" data-pl-src="${this.esc(p.key)}">${this.esc(p.label)}</button>`
       )
       .join("");
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(box, ".pill-tab", !box.classList.contains("glider-ready"));
+    }
   },
 
   selectPlaylistSource(sourceKey, silent = false) {
@@ -194,7 +197,7 @@ window.StudioPlaylistsMixin = {
           <label class="pl-track-check">
             <input type="checkbox" class="pl-track-chk" ${checked ? "checked" : ""} data-pl-check="${refId}" aria-label="Incluir ${this.esc(track.title)} na playlist" />
             <span class="pl-track-num">${String(idx + 1).padStart(2, "0")}</span>
-            <div class="pl-track-art">${art}</div>
+            <div class="pl-track-art" data-cover-tilt="14">${art}</div>
             <div class="pl-track-meta">
               <strong>${this.esc(track.title)}</strong>
               <span class="muted-sm">${this.esc(track.artist)} • ${this.esc(track.album || "Singles")}</span>
@@ -211,7 +214,9 @@ window.StudioPlaylistsMixin = {
   },
 
   setIphoneGuideMode(mode) {
-    this.plIphoneGuideMode = mode === "usb" ? "usb" : "cloud";
+    const nextMode = mode === "usb" ? "usb" : "cloud";
+    const changed = this.plIphoneGuideMode !== nextMode;
+    this.plIphoneGuideMode = nextMode;
     document.querySelectorAll("#pl-guide-tabs .pill-tab").forEach((b) => {
       const act = b.dataset.guide === this.plIphoneGuideMode;
       b.classList.toggle("active", act);
@@ -221,6 +226,12 @@ window.StudioPlaylistsMixin = {
     const usbEl = document.getElementById("pl-guide-usb");
     if (cloudEl) cloudEl.classList.toggle("hidden", this.plIphoneGuideMode !== "cloud");
     if (usbEl) usbEl.classList.toggle("hidden", this.plIphoneGuideMode !== "usb");
+    if (window.StudioMotion) {
+      window.StudioMotion.syncContainerGlider(document.getElementById("pl-guide-tabs"), ".pill-tab", !changed);
+      if (changed) {
+        window.StudioMotion.animateSubPanelEnter(this.plIphoneGuideMode === "cloud" ? cloudEl : usbEl);
+      }
+    }
   },
 
   _buildBrowserPlaylistText(name, tracks, format) {
